@@ -568,6 +568,46 @@ def save_state(conn, sid, state):
     )
 
 
+def destiny_status(state, chapter):
+    """Disponibilidade do Destino (1 rerrolagem por capítulo)."""
+    raw = state.get("destiny")
+    if not isinstance(raw, dict):
+        raw = {}
+    chapter = int(chapter or 0)
+    used = int(raw.get("chapter") or -1) == chapter and bool(raw.get("used"))
+    rerolls = raw.get("rerolls")
+    return {
+        "chapter": chapter,
+        "used": used,
+        "available": not used,
+        "rerolls": list(rerolls) if isinstance(rerolls, list) else [],
+    }
+
+
+def use_destiny(state, chapter, original, rerolled):
+    """Marca o Destino como usado e registra as duas rolagens do capítulo."""
+    raw = state.get("destiny")
+    if not isinstance(raw, dict):
+        raw = {}
+    rerolls = raw.get("rerolls")
+    if not isinstance(rerolls, list):
+        rerolls = []
+    rerolls.append(
+        {
+            "chapter": int(chapter or 0),
+            "turn": int(state.get("turn", 0) or 0),
+            "original": original,
+            "reroll": rerolled,
+        }
+    )
+    state["destiny"] = {
+        "chapter": int(chapter or 0),
+        "used": True,
+        "rerolls": rerolls[-4:],
+    }
+    return state
+
+
 def parse_plan(plan):
     out = {}
     for line in (plan or "").splitlines():

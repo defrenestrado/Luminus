@@ -237,6 +237,17 @@ CREATE INDEX IF NOT EXISTS idx_world_voices_session
     ON world_voices(session_id, id);
 CREATE INDEX IF NOT EXISTS idx_world_voices_world
     ON world_voices(world_id, id);
+CREATE TABLE IF NOT EXISTS session_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id INTEGER NOT NULL,
+    turn INTEGER NOT NULL DEFAULT 0,
+    kind TEXT NOT NULL,
+    seconds REAL NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL,
+    FOREIGN KEY(session_id) REFERENCES sessions(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_session_events_session
+    ON session_events(session_id, id);
 CREATE TABLE IF NOT EXISTS consistency_checks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     session_id INTEGER NOT NULL,

@@ -4,6 +4,7 @@ import hmac
 import json
 import os
 import re
+import statistics
 import time
 from contextlib import asynccontextmanager
 
@@ -253,6 +254,11 @@ SUMMARY_BUDGET_CHARS = int(os.environ.get("LUMINUS_SUMMARY_BUDGET_CHARS", "2400"
 PLANNER_ENABLED = os.environ.get("LUMINUS_PLANNER", "1") == "1"
 PLANNER_MODEL = os.environ.get("LUMINUS_PLANNER_MODEL", "qwen38-9b-heretic-q5")
 PLANNER_TIMEOUT = float(os.environ.get("LUMINUS_PLANNER_TIMEOUT", "45"))
+PLANNER_COOLDOWN_SECONDS = float(
+    os.environ.get("LUMINUS_PLANNER_COOLDOWN", "300")
+)
+_planner_timeout_streak = 0
+_planner_cooldown_until = 0.0
 EMBED_TIMEOUT = float(os.environ.get("LUMINUS_EMBED_TIMEOUT", "45"))
 HEALTH_OLLAMA_TIMEOUT = float(os.environ.get("LUMINUS_HEALTH_TIMEOUT", "2.5"))
 CHAPTER_EVERY = int(os.environ.get("LUMINUS_CHAPTER_EVERY", "20"))
@@ -576,6 +582,18 @@ def _save_chat_response(conn, request_key, sid, turn, user_msg, assistant_msg):
         ),
     )
     conn.commit()
+
+
+def _log_session_event(conn, sid, turn, kind, seconds=0.0):
+    """Telemetria local por sessão (turno, rolagem, regen, destino, etc.)."""
+    try:
+        conn.execute(
+            "INSERT INTO session_events (session_id, turn, kind, seconds,"
+            " created_at) VALUES (?,?,?,?,?)",
+            (sid, int(turn or 0), str(kind), float(seconds or 0), time.time()),
+        )
+    except Exception as exc:  # noqa: BLE001 - nunca derruba o chat
+        print(f"[telemetry] falhou: {exc}", flush=True)
 
 
 def _insert_message_once(conn, sid, role, content, window=90.0):
@@ -3842,6 +3860,156 @@ async def session_codex(sid: int):
     }
 
 
+def _percentile(values, p):
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    index = min(len(ordered) - 1, int(len(ordered) * p))
+    return round(ordered[index], 2)
+
+
+@app.get("/api/sessions/{sid}/report")
+async def session_report(sid: int):
+    """KPIs locais da sessão, derivados de mensagens/eventos/consistência."""
+    conn = db.connect()
+    sess = conn.execute("SELECT * FROM sessions WHERE id=?", (sid,)).fetchone()
+    if not sess:
+        conn.close()
+        raise HTTPException(404, "sessao nao encontrada")
+    messages = conn.execute(
+        "SELECT id, role, created_at FROM messages WHERE session_id=? "
+        "ORDER BY id",
+        (sid,),
+    ).fetchall()
+    events = conn.execute(
+        "SELECT turn, kind, seconds, created_at FROM session_events "
+        "WHERE session_id=? ORDER BY id",
+        (sid,),
+    ).fetchall()
+    states = conn.execute(
+        "SELECT message_id, state FROM message_states WHERE session_id=? "
+        "ORDER BY message_id",
+        (sid,),
+    ).fetchall()
+    bad_checks = conn.execute(
+        "SELECT COUNT(*) AS n FROM consistency_checks WHERE session_id=? "
+        "AND ok=0",
+        (sid,),
+    ).fetchone()["n"]
+    conn.close()
+
+    def event_seconds(kinds):
+        return [
+            float(row["seconds"] or 0)
+            for row in events
+            if row["kind"] in kinds and float(row["seconds"] or 0) > 0
+        ]
+
+    def event_count(kind):
+        return sum(1 for row in events if row["kind"] == kind)
+
+    user_messages = [row for row in messages if row["role"] == "user"]
+    assistant_messages = [row for row in messages if row["role"] == "assistant"]
+    turns = len(user_messages)
+
+    roll_states = 0
+    last_seed = None
+    for row in states:
+        try:
+            data = json.loads(row["state"] or "{}")
+        except (TypeError, ValueError):
+            continue
+        receipt = data.get("resolution") if isinstance(data, dict) else None
+        if isinstance(receipt, dict):
+            seed = str(receipt.get("seed") or "")
+            if seed and seed != last_seed:
+                roll_states += 1
+                last_seed = seed
+
+    has_events = event_count("turn") + event_count("regen") > 0
+    rolls = event_count("roll") if has_events else roll_states
+    regens = event_count("regen")
+    destiny = event_count("destiny")
+    contradictions = event_count("contradiction") if has_events else int(bad_checks or 0)
+    if has_events:
+        contradictions = max(contradictions, int(bad_checks or 0))
+
+    dice_rate = round(rolls / turns, 3) if turns else 0.0
+    regen_rate = (
+        round(regens / len(assistant_messages), 3) if assistant_messages else 0.0
+    )
+
+    timings = event_seconds({"turn", "regen"})
+    if not timings:
+        timings = []
+        last_user_at = None
+        for row in messages:
+            if row["role"] == "user":
+                last_user_at = float(row["created_at"] or 0)
+            elif last_user_at is not None:
+                gap = float(row["created_at"] or 0) - last_user_at
+                if 0 < gap < 3600:
+                    timings.append(gap)
+
+    gaps = []
+    previous_at = None
+    for row in messages:
+        current = float(row["created_at"] or 0)
+        if previous_at is not None:
+            gap = current - previous_at
+            if row["role"] == "user" and 0 < gap < 6 * 3600:
+                gaps.append(gap)
+        previous_at = current
+
+    first_at = float(messages[0]["created_at"] or 0) if messages else 0.0
+    last_at = float(messages[-1]["created_at"] or 0) if messages else 0.0
+    session_seconds = max(0.0, last_at - first_at)
+    resume_median = round(statistics.median(gaps), 1) if gaps else 0.0
+
+    kpis = {
+        "turns_10plus": turns >= 10,
+        "dice_15_35": 0.15 <= dice_rate <= 0.35,
+        "regen_under_10": regen_rate < 0.10,
+        "no_contradictions": contradictions == 0,
+    }
+    return {
+        "session": {
+            "id": int(sid),
+            "title": sess["title"],
+            "turn_count": int(sess["turn_count"] or 0),
+        },
+        "totals": {
+            "turns": turns,
+            "assistant_messages": len(assistant_messages),
+            "rolls": rolls,
+            "regens": regens,
+            "destiny": destiny,
+            "contradictions": contradictions,
+            "dice_rate": dice_rate,
+            "regen_rate": regen_rate,
+        },
+        "timing": {
+            "session_seconds": round(session_seconds, 1),
+            "turn_avg_seconds": round(statistics.mean(timings), 1)
+            if timings
+            else 0.0,
+            "turn_p95_seconds": _percentile(timings, 0.95),
+            "resume_median_seconds": resume_median,
+            "resume_gaps": len(gaps),
+        },
+        "kpis": kpis,
+        "events": [
+            {
+                "turn": int(row["turn"] or 0),
+                "kind": row["kind"],
+                "seconds": round(float(row["seconds"] or 0), 2),
+                "created_at": float(row["created_at"] or 0),
+            }
+            for row in events[-20:]
+        ],
+    }
+
+
 @app.get("/api/sessions/{sid}/director")
 async def session_director(sid: int):
     conn = db.connect()
@@ -4138,10 +4306,13 @@ def _chapter_state(conn, sid):
 @app.get("/api/sessions/{sid}/chapter_status")
 async def chapter_status(sid: int):
     conn = db.connect()
-    ok = conn.execute("SELECT id FROM sessions WHERE id=?", (sid,)).fetchone()
-    if not ok:
+    sess = conn.execute("SELECT * FROM sessions WHERE id=?", (sid,)).fetchone()
+    if not sess:
         conn.close()
         raise HTTPException(404, "sessao nao encontrada")
+    npc = _char(conn, sess["character_id"])
+    world = _world(conn, npc["world_id"]) if npc and npc.get("world_id") else None
+    state = aux.load_state(sess, world, npc)
     _, pending, count = _chapter_state(conn, sid)
     conn.close()
     return {
@@ -4149,6 +4320,7 @@ async def chapter_status(sid: int):
         "pending": pending,
         "chapters": count,
         "chapter_due": pending >= CHAPTER_EVERY,
+        "destiny": aux.destiny_status(state, count + 1),
     }
 
 
@@ -4640,6 +4812,120 @@ async def rewind_session(sid: int, r: RewindIn):
     }
 
 
+@app.post("/api/sessions/{sid}/destiny")
+async def use_destiny(sid: int):
+    """Gasta o Destino do capítulo: rerrola o último teste e reescreve a cena.
+
+    Determinístico: a rerrolagem usa `recibo.seed:destino:capítulo` e as duas
+    rolagens ficam registradas no ledger. O app reescreve via `regen`, então o
+    servidor não rola de novo no caminho do chat.
+    """
+    conn = db.connect()
+    sess = conn.execute("SELECT * FROM sessions WHERE id=?", (sid,)).fetchone()
+    if not sess:
+        conn.close()
+        raise HTTPException(404, "sessao nao encontrada")
+    npc = _char(conn, sess["character_id"])
+    world = _world(conn, npc["world_id"]) if npc and npc.get("world_id") else None
+    state = aux.load_state(sess, world, npc)
+    receipt_data = state.get("resolution")
+    if not isinstance(receipt_data, dict) or not receipt_data.get("intent"):
+        conn.close()
+        raise HTTPException(400, "nao ha teste recente para rerrolar")
+    last = conn.execute(
+        "SELECT id, role FROM messages WHERE session_id=? ORDER BY id DESC LIMIT 1",
+        (sid,),
+    ).fetchone()
+    if not last or last["role"] != "assistant":
+        conn.close()
+        raise HTTPException(400, "o ultimo turno nao tem resposta com teste")
+    user_row = conn.execute(
+        "SELECT id, content FROM messages WHERE session_id=? AND role='user' "
+        "ORDER BY id DESC LIMIT 1",
+        (sid,),
+    ).fetchone()
+    if not user_row:
+        conn.close()
+        raise HTTPException(400, "nao ha acao do jogador para rerrolar")
+    original = resolution.Receipt.from_dict(receipt_data)
+    if (original.action or "").strip() != (user_row["content"] or "").strip():
+        conn.close()
+        raise HTTPException(400, "o ultimo teste nao corresponde a ultima acao")
+    # A rerrolagem desfaz o turno; capítulos que terminariam nele também
+    # voltam, então a chave do Destino é a do capítulo que sobra após o rewind.
+    remaining = conn.execute(
+        "SELECT count(*) AS c FROM chapters WHERE session_id=? AND end_id<=?",
+        (sid, user_row["id"]),
+    ).fetchone()["c"]
+    chapter = int(remaining or 0) + 1
+    status = aux.destiny_status(state, chapter)
+    if status["used"]:
+        conn.close()
+        raise HTTPException(409, "Destino ja usado neste capitulo")
+    rerolled = resolution.reroll(original, chapter)
+    snapshot = conn.execute(
+        "SELECT state FROM message_states WHERE session_id=? "
+        "AND message_id<=? ORDER BY message_id DESC LIMIT 1",
+        (sid, user_row["id"]),
+    ).fetchone()
+    ledger_state = {}
+    if snapshot:
+        try:
+            parsed = json.loads(snapshot["state"] or "{}")
+            if isinstance(parsed, dict):
+                ledger_state = parsed
+        except (TypeError, ValueError):
+            ledger_state = {}
+    ledger_state["pending_resolution"] = rerolled.as_dict()
+    aux.use_destiny(
+        ledger_state, chapter, original.as_dict(), rerolled.as_dict()
+    )
+    _log_session_event(
+        conn, sid, ledger_state.get("turn", 0), "destiny", 0
+    )
+    ledger = json.dumps(ledger_state, ensure_ascii=False)
+    cur = conn.execute(
+        "DELETE FROM messages WHERE session_id=? AND id>?",
+        (sid, user_row["id"]),
+    )
+    deleted = cur.rowcount
+    conn.execute(
+        "DELETE FROM chapters WHERE session_id=? AND end_id>?",
+        (sid, user_row["id"]),
+    )
+    user_count = conn.execute(
+        "SELECT count(*) AS n FROM messages WHERE session_id=? AND role='user'",
+        (sid,),
+    ).fetchone()["n"]
+    has_assistant = conn.execute(
+        "SELECT count(*) AS n FROM messages WHERE session_id=? "
+        "AND role='assistant'",
+        (sid,),
+    ).fetchone()["n"]
+    conn.execute(
+        "UPDATE sessions SET ledger=?, turn_count=?, opening_generated=?,"
+        " updated_at=? WHERE id=?",
+        (
+            ledger,
+            int(user_count or 0),
+            1 if has_assistant else 0,
+            time.time(),
+            sid,
+        ),
+    )
+    conn.commit()
+    new = conn.execute("SELECT * FROM sessions WHERE id=?", (sid,)).fetchone()
+    conn.close()
+    metrics.inc("destiny_used")
+    return {
+        "session": db.rowdict(new),
+        "original": original.as_dict(),
+        "resolution": rerolled.as_dict(),
+        "destiny": aux.destiny_status(ledger_state, chapter),
+        "deleted_messages": deleted,
+    }
+
+
 @app.put("/api/sessions/{sid}/messages/{mid}")
 async def edit_message(sid: int, mid: int, body: MessageIn):
     conn = db.connect()
@@ -4800,9 +5086,11 @@ async def chat(sid: int, body: ChatIn):
 
     async def gen():
         nonlocal state
+        global _planner_timeout_streak, _planner_cooldown_until
         parts = []
         commitment_stats = {}
         started = time.time()
+        turn_started = time.perf_counter()
         plan_text = ""
         plan_data = None
         receipt = None
@@ -4855,12 +5143,20 @@ async def chat(sid: int, body: ChatIn):
                     state.pop("pending_resolution", None)
                 except Exception as exc:  # noqa: BLE001
                     print(f"[resolution] regen sem recibo: {exc}", flush=True)
-            if (
+            planner_ready = (
                 PLANNER_ENABLED
                 and not body.ooc
                 and not llm.cpu_mode()
                 and llm.utility_available()
-            ):
+                and time.monotonic() >= _planner_cooldown_until
+            )
+            if PLANNER_ENABLED and not planner_ready and not body.ooc:
+                if time.monotonic() < _planner_cooldown_until:
+                    print(
+                        "[planner] em cooldown; seguindo sem direcao",
+                        flush=True,
+                    )
+            if planner_ready:
                 planner_started = time.perf_counter()
                 plan_task = asyncio.create_task(
                     _plan_scene(
@@ -4883,10 +5179,21 @@ async def chat(sid: int, body: ChatIn):
                         if remaining <= 0:
                             plan_task.cancel()
                             await asyncio.gather(plan_task, return_exceptions=True)
+                            _planner_timeout_streak += 1
                             print(
                                 "[planner] timeout; seguindo sem direcao",
                                 flush=True,
                             )
+                            if _planner_timeout_streak >= 2:
+                                _planner_cooldown_until = (
+                                    time.monotonic() + PLANNER_COOLDOWN_SECONDS
+                                )
+                                print(
+                                    "[planner] desativado por "
+                                    f"{PLANNER_COOLDOWN_SECONDS:.0f}s apos "
+                                    "timeouts seguidos",
+                                    flush=True,
+                                )
                             break
                         try:
                             await asyncio.wait_for(
@@ -4903,6 +5210,7 @@ async def chat(sid: int, body: ChatIn):
                             print("[planner] erro:", exc, flush=True)
                         else:
                             plan_text, plan_data = plan_task.result()
+                            _planner_timeout_streak = 0
                 finally:
                     if not plan_task.done():
                         plan_task.cancel()
@@ -5156,12 +5464,14 @@ async def chat(sid: int, body: ChatIn):
             text = "".join(parts).strip()
             final_text = text
             replace = None
+            conflict_note = ""
             if receipt is not None:
                 try:
                     conflict = resolution.check_contradiction(
                         final_text, receipt.as_dict()
                     )
                     if conflict:
+                        conflict_note = conflict
                         metrics.inc("receipt_contradictions")
                         print(
                             f"[resolution] possível contradição: {conflict}",
@@ -5204,6 +5514,22 @@ async def chat(sid: int, body: ChatIn):
                     )
                     c.execute("UPDATE sessions SET updated_at=? WHERE id=?", (now, sid))
                     c.execute("UPDATE sessions SET ledger=? WHERE id=?", (state_json, sid))
+                    elapsed = time.perf_counter() - turn_started
+                    _log_session_event(
+                        c,
+                        sid,
+                        state.get("turn", 0),
+                        "regen" if body.regen else "turn",
+                        elapsed,
+                    )
+                    if receipt is not None and not body.regen:
+                        _log_session_event(
+                            c, sid, state.get("turn", 0), "roll", 0
+                        )
+                    if conflict_note:
+                        _log_session_event(
+                            c, sid, state.get("turn", 0), "contradiction", 0
+                        )
                     c.commit()
                     _save_chat_response(
                         c,

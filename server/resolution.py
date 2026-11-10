@@ -792,6 +792,7 @@ class Receipt:
     luck_mod: int = 0
     situational: int = 0
     situational_parts: List[Dict[str, Any]] = field(default_factory=list)
+    destiny_of: str = ""
 
     def as_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -829,6 +830,11 @@ class Receipt:
                 for part in self.situational_parts
             )
             lines.append(f"Camada situacional: {sources}")
+        if self.destiny_of:
+            lines.append(
+                "Destino: resultado de uma rerrolagem autorizada; a rolagem "
+                "anterior foi descartada e nao deve aparecer na prosa."
+            )
         lines.extend(
             [
                 f"Consequencia autorizada: {self.consequences}",
@@ -869,6 +875,69 @@ def preview(action: str, state: Dict[str, Any]) -> Dict[str, Any]:
     return data
 
 
+_OUTCOME_LABELS = {
+    "sucesso_critico": "Sucesso crítico",
+    "sucesso": "Sucesso",
+    "parcial": "Sucesso parcial",
+    "falha": "Falha",
+    "falha_critica": "Falha crítica",
+}
+
+
+def _outcome_for(roll: int, total: int, dc: int) -> str:
+    if roll == 20:
+        return "sucesso_critico"
+    if roll == 1:
+        return "falha_critica"
+    if total >= dc + 5:
+        return "sucesso_critico"
+    if total >= dc:
+        return "sucesso"
+    if total >= dc - 2:
+        return "parcial"
+    return "falha"
+
+
+def _compose_receipt(
+    action: str,
+    intent: str,
+    dc: int,
+    info: Dict[str, Any],
+    roll: int,
+    seed: str,
+    destiny_of: str = "",
+) -> Receipt:
+    mod = int(info["modifier"])
+    total = roll + mod
+    outcome = _outcome_for(roll, total, dc)
+    consequences = _CONSEQUENCES.get(intent, {}).get(
+        outcome, "Mostre o resultado sem suavizar nem exagerar."
+    )
+    return Receipt(
+        intent=intent,
+        label=INTENT_LABELS.get(intent, intent),
+        dc=dc,
+        modifier=mod,
+        roll=roll,
+        total=total,
+        outcome=outcome,
+        outcome_label=_OUTCOME_LABELS[outcome],
+        consequences=consequences,
+        action=(action or "").strip(),
+        seed=seed,
+        attribute=str(info.get("attribute") or ""),
+        attribute_value=int(info.get("attribute_value") or 0),
+        attribute_mod=int(info.get("attribute_mod") or 0),
+        skill=str(info.get("skill") or ""),
+        skill_level=int(info.get("skill_level") or 0),
+        skill_mod=int(info.get("skill_mod") or 0),
+        luck_mod=int(info.get("luck_mod") or 0),
+        situational=int(info.get("situational") or 0),
+        situational_parts=list(info.get("situational_parts") or []),
+        destiny_of=destiny_of,
+    )
+
+
 def resolve(
     action: str,
     state: Dict[str, Any],
@@ -886,54 +955,38 @@ def resolve(
         seq, turn = 1, 0
     dc = _dc(intent, state)
     info = _modifier_breakdown(action, intent, state)
-    mod = int(info["modifier"])
-    rng = random.Random(f"{seed}:{turn}:{seq}:{intent}")
-    roll = rng.randint(1, 20)
-    total = roll + mod
-    if roll == 20:
-        outcome = "sucesso_critico"
-    elif roll == 1:
-        outcome = "falha_critica"
-    elif total >= dc + 5:
-        outcome = "sucesso_critico"
-    elif total >= dc:
-        outcome = "sucesso"
-    elif total >= dc - 2:
-        outcome = "parcial"
-    else:
-        outcome = "falha"
-    labels = {
-        "sucesso_critico": "Sucesso crítico",
-        "sucesso": "Sucesso",
-        "parcial": "Sucesso parcial",
-        "falha": "Falha",
-        "falha_critica": "Falha crítica",
-    }
-    consequences = _CONSEQUENCES.get(intent, {}).get(
-        outcome, "Mostre o resultado sem suavizar nem exagerar."
+    roll_seed = f"{seed}:{turn}:{seq}:{intent}"
+    roll = random.Random(roll_seed).randint(1, 20)
+    return _compose_receipt(
+        action, intent, dc, info, roll, seed=roll_seed
     )
-    return Receipt(
-        intent=intent,
-        label=INTENT_LABELS.get(intent, intent),
-        dc=dc,
-        modifier=mod,
-        roll=roll,
-        total=total,
-        outcome=outcome,
-        outcome_label=labels[outcome],
-        consequences=consequences,
-        action=(action or "").strip(),
-        seed=f"{seed}:{turn}:{seq}:{intent}",
-        attribute=str(info.get("attribute") or ""),
-        attribute_value=int(info.get("attribute_value") or 0),
-        attribute_mod=int(info.get("attribute_mod") or 0),
-        skill=str(info.get("skill") or ""),
-        skill_level=int(info.get("skill_level") or 0),
-        skill_mod=int(info.get("skill_mod") or 0),
-        luck_mod=int(info.get("luck_mod") or 0),
-        situational=int(info.get("situational") or 0),
-        situational_parts=list(info.get("situational_parts") or []),
+
+
+def reroll(receipt: Receipt, chapter: int) -> Receipt:
+    """Rola de novo a mesma ação (Destino), preservando as duas rolagens.
+
+    Determinístico: mesma rolagem original + mesmo capítulo produzem sempre
+    a mesma rerrolagem. O modificador e a CD não mudam — só o d20.
+    """
+    seed = f"{receipt.seed}:destino:{int(chapter)}"
+    roll = random.Random(seed).randint(1, 20)
+    data = receipt.as_dict()
+    total = roll + int(receipt.modifier)
+    outcome = _outcome_for(roll, total, receipt.dc)
+    data.update(
+        {
+            "roll": roll,
+            "total": total,
+            "outcome": outcome,
+            "outcome_label": _OUTCOME_LABELS[outcome],
+            "consequences": _CONSEQUENCES.get(receipt.intent, {}).get(
+                outcome, "Mostre o resultado sem suavizar nem exagerar."
+            ),
+            "seed": seed,
+            "destiny_of": receipt.seed,
+        }
     )
+    return Receipt.from_dict(data)
 
 
 def apply(state: Dict[str, Any], receipt: Receipt) -> Dict[str, Any]:
