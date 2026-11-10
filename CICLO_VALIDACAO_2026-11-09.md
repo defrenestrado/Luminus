@@ -134,16 +134,21 @@ e com backup datado.
 **Objetivo:** histórico navegável e gate automático de qualidade.
 
 **Tarefas**
-- [ ] Commits pequenos por entrega (Destino, paridade visual, ciclo).
-- [ ] Tag por build relevante (`v0.2.0-p2.7`, `v0.2.1-ciclo`).
-- [ ] `.github/workflows/ci.yml`: testes do servidor, `flutter analyze`,
+- [x] Commits pequenos por entrega (Destino, paridade visual, ciclo).
+- [x] Tag por build relevante (`v0.2.0-p2.7`, `v0.2.1-ciclo`).
+- [x] `.github/workflows/ci.yml`: testes do servidor, `flutter analyze`,
       `flutter test` e build web.
-- [ ] Documentar que o CI roda no push e que tags locais não são push.
+- [x] Documentar que o CI roda no push e que tags locais não são push.
 
 **Aceite:** `git log` legível, tag apontando para o build atual e workflow
 versionado.
 
-**Evidência:** _(preencher)_
+**Evidência**
+- `6dabf46` servidor (Destino + telemetria), `f416101` app/docs/preview,
+  `cdf12fc` ciclo (scripts, CI, relatórios).
+- Tags locais: `v0.2.0-p2.7` (app) e `v0.2.1-ciclo` (fechamento).
+- CI em `.github/workflows/ci.yml`; gate local em `scripts/tests.sh`.
+- Nada foi enviado ao `origin`; o CI só roda no próximo push.
 
 ---
 
@@ -162,14 +167,18 @@ versionado.
 
 **Aceite:** 3–5 testes novos cobrindo chat/recibo, Destino e ficha/relatório.
 
-**Evidência:** `flutter test` 13/13, `flutter analyze` sem issues; 3 widget
-tests do relatório + 2 testes de `Choice` + 1 da regra do Destino.
+**Evidência:** `flutter test` 14/14, `flutter analyze` sem issues; 3 widget
+tests do relatório + 2 testes de `Choice` + 1 da regra do Destino. A suíte
+completa (`scripts/tests.sh`) roda servidor + app.
 
 ---
 
-## Passo 6 — Retomar P2 (Diretor editável)
+## Passo 6 — Retomar P2 (Diretor editável) — **adiado**
 
 **Objetivo:** só depois dos passos 1–5, voltar ao roadmap com o loop validado.
+
+**Status:** adiado a pedido; o foco muda para o **RPG Gwang 3D**
+(`~/Documentos/rpg-gwang-3d`). Nenhum código do Diretor foi iniciado.
 
 **Tarefas**
 - [ ] Definir o recorte mínimo do Diretor editável (cena, NR/axes, fatos).
@@ -181,3 +190,12 @@ tests do relatório + 2 testes de `Choice` + 1 da regra do Destino.
 o determinismo do motor nem o ledger.
 
 **Evidência:** _(preencher)_
+
+
+---
+
+## Encerramento (2026-11-09)
+
+Passos 1–5 concluídos (playtest, telemetria, banco dev, git/CI e testes);
+passo 6 adiado. O Luminus ficou com produção limpa, banco dev reproduzível,
+relatório de sessão e gate de CI. Próximo projeto: **RPG Gwang 3D**.
