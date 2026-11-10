@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependências
+        run: pip install -r server/requirements.txt
+      - name: Testes do servidor (sem arte/GPU)
+        working-directory: server
+        run: |
+          python -m unittest \
+            test_resolution test_character_attributes test_chat_features \
+            test_features_integration test_aux_scene test_world_pack \
+            test_packages test_quality test_offscreen test_world_voices \
+            test_npc_forge test_guard test_chat_regen test_destiny \
+            test_session_report
+
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Dependências
+        working-directory: app
+        run: flutter pub get
+      - name: Analyze
+        working-directory: app
+        run: flutter analyze
+      - name: Testes
+        working-directory: app
+        run: flutter test
+      - name: Build web
+        working-directory: app
+        run: flutter build web --release --no-tree-shake-icons

@@ -13,6 +13,8 @@ server/voices/*.bin
 # ===== Dados de runtime =====
 server/data.db
 server/data.db.*
+server/data.dev.db
+server/data.dev.db.*
 server/*.log
 server/tts_cache/
 server/art/

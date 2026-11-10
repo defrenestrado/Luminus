@@ -1,0 +1,156 @@
+{
+  "generated_at": "2026-11-09T23:36:04",
+  "base_url": "http://127.0.0.1:5113",
+  "session_id": 1,
+  "elapsed_seconds": 761.9,
+  "turns": 10,
+  "assistant_messages": 10,
+  "rolls": 3,
+  "dice_rate": 0.3,
+  "regens_checked": 1,
+  "destiny_checked": false,
+  "latency_avg": 68.7,
+  "latency_p95": 127.26,
+  "first_token_avg": 27.98,
+  "empty_responses": 0,
+  "errors": [],
+  "frictions": [
+    "turno 1: lento (115s)",
+    "turno 2: lento (68s)",
+    "turno 4: lento (69s)",
+    "turno 7: lento (82s)",
+    "turno 9: lento (127s)",
+    "turno 10: lento (67s)",
+    "destino indisponível: POST /api/sessions/1/destiny -> 400: {\"detail\":\"o ultimo teste nao corresponde a ultima acao\"}"
+  ],
+  "regen_seconds": 74.63,
+  "destiny_seconds": 0,
+  "transcript": [
+    {
+      "action": "Eu observo o salão antes de falar.",
+      "seconds": 115.06,
+      "resolution": null,
+      "text": "O ar no salão cheira a poeira fina e ozônio, uma mistura típica de equipamentos eletrônicos recém-ligados sob alta tensão. A luz é fria, branca demais para ser natural, projetada por painéis de LED embutidos no teto que não piscam, mesmo quando você se move.\n\nVocê está parado junto à parede lateral, longe do centro. O chão é de concreto polido, frio sob as solas dos seus sapatos. No outro extremo da sala, há uma mesa baixa de vidro sobre a qual repousa um objeto metálico, pequeno e prateado, que reflete a luz em pontos cegos.\n\nKeiko está ali. Ela não se moveu desde que você entrou. Está encostada em uma coluna de apoio, os braços cruzados com uma elegância relaxada, mas seus olhos estão fixos em você. Não é um olhar hostil, nem acolhedor. É o olhar de alguém medindo o peso exato da sua presença antes de decidir se vale a pena gastar palavras.\n\nHá outros dois indivíduos na sala, sentados em cadeiras ergonômicas perto das paredes opostas, olhando para telas portáteis. Eles não levantam os olhos. O silêncio é denso, quebrado apenas pelo zumbido grave dos sistemas de ar-condicionado.\n\nKeiko desvia o olhar por um instante, olhando para o relógio de pulso — se é que tem um — e depois vol"
+    },
+    {
+      "action": "Eu me aproximo e cumprimento a anfitriã.",
+      "seconds": 68.4,
+      "resolution": null,
+      "text": "Você dá os passos necessários até estar a cerca de um metro dela. O zumbido do ar-condicionado parece abafar levemente o som dos seus pés contra o concreto, mas não o suficiente para que ela pareça surda. Keiko mantém a postura encostada na coluna, mas o peso do corpo se redistribui sutilmente, os ombros alinhando-se com mais firmeza.\n\nEla estende a mão. O gesto é rápido, preciso, sem hesitação. A palma dela está seca e fria ao toque, como metal polido que passou por horas em ambiente climatizado. Ela aperta sua mão uma única vez — curto, profissional — e solta logo em seguida.\n\n\"Ren.\"\n\nEla diz seu nome com a mesma neutralidade com que poderia ler um rótulo de uma garrafa d’água. Não há surpresa na voz, nem calor. Apenas reconhecimento registrado. Keiko inclina a cabeça levemente para o lado, um ângulo minúsculo, enquanto seus olhos percorrem seu rosto por um segundo antes de pararem nos seus.\n\n\"Aqui dentro, tempo é medido em ciclos de validação, não em conversas,\" ela diz, a voz baixa e cortante, mas sem agressividade. \"Se veio para ser observado, pode sentar. Se veio para observar, cuidado com o que vê refletido no vidro.\"\n\nEla dá um passo para trás, abrindo espaço entre vocês do"
+    },
+    {
+      "action": "Eu tento esconder a faca antes de entrar.",
+      "seconds": 23.53,
+      "resolution": {
+        "intent": "furtividade",
+        "label": "furtividade",
+        "dc": 13,
+        "modifier": 2,
+        "roll": 7,
+        "total": 9,
+        "outcome": "falha",
+        "outcome_label": "Falha",
+        "consequences": "O jogador é notado, barrado ou precisa recuar.",
+        "action": "Eu tento esconder a faca antes de entrar.",
+        "seed": "luminus-1-1794277402:3:1:furtividade",
+        "attribute": "mente",
+        "attribute_value": 10,
+        "attribute_mod": 0,
+        "skill": "furtividade",
+        "skill_level": 2,
+        "skill_mod": 2,
+        "luck_mod": 0,
+        "situational": 0,
+        "situational_parts": [],
+        "destiny_of": ""
+      },
+      "text": "O tecido da sua roupa cede sob o impulso dos seus dedos, mas a lâmina prateada não desaparece no escuro. Ela reluz brevemente contra a iluminação branca do salão, criando um reflexo pontual e inconfundível que corta a penumbra local.\n\nKeiko não se afasta. Seus olhos não piscam, fixos na linha da sua cintura onde você tentou acomodar a arma. O silêncio entre vocês dois parece engrossar, pesado e súbito, como se o ar-condicionado tivesse parado de vez.\n\n\"Interessante,\" ela diz, a voz baixa, quase um sussurro que, no entanto, carrega uma tensão açoitada. \"Você tem a delicadeza de quem esconde uma agulha e a pressa de quem arrasta uma corrente.\"\n\nEla dá um passo lateral, posicionando-se de forma a não estar mais totalmente voltada para a mesa de vidro, mas também não totalmente de frente para você. Seus braços permanecem cruzados, os cotovelos apontando sutilmente para fora, criando um barreira física e visual entre vocês. O sorriso que ela mantém é fino, controlado, desenhado com precisão cirúrgica, sem alcançar os olhos.\n\n\"O protocolo de validação não lista 'acidentes' com utensílios de cozinha no item dois,\" ela continua, a frase seca, desprovida de qualquer tom de piada. \"Se a inte"
+    },
+    {
+      "action": "Eu pergunto sobre o contrato da Aurora.",
+      "seconds": 68.59,
+      "resolution": null,
+      "text": "O ar entre vocês parece cristalizar por uma fração de segundo. Keiko não levanta os olhos, mas a tensão em seus ombros se altera — um microajuste na postura, como se ela estivesse recalculando variáveis internas. O sorriso controlado permanece, mas algo nele se endurece, tornando-se mais fino, quase perigoso.\n\n\"Contrato da Aurora.\"\n\nEla repete as palavras em voz baixa, testando o peso delas no ar, como quem segura uma moeda e a faz girar entre os dedos sem soltar. Seus olhos finalmente encontram os seus, fixos, avaliadores. Não há surpresa em sua expressão, mas há uma leitura cuidadosa, como se estivesse verificando se você sabe exatamente o que acabou de dizer.\n\n\"A Aurora não é um nome que se menciona casualmente neste salão,\" ela diz, a voz ainda controlada, mas agora com um fio de cautela visível sob a superfície. \"É um termo técnico. Um marco de referência. E contratos... contratos têm cláusulas que podem mudar o sabor do ar em uma sala inteira.\"\n\nEla dá um passo à frente, reduzindo a distância entre vocês para menos de meio metro, sem invadir o seu espaço pessoal. O cheiro dela é neutro, limpo, inofensivo — como papel novo e ozônio.\n\n\"Você quer saber se ele existe? Se ele foi "
+    },
+    {
+      "action": "Eu examino a mesa e os papéis espalhados.",
+      "seconds": 41.07,
+      "resolution": null,
+      "text": "Você se inclina sobre a superfície de vidro. O reflexo distorcido do seu rosto se mistura ao brilho frio do objeto metálico prateado. Os papéis não estão espalhados aleatoriamente; eles formam um leque deliberado, com as bordas alinhadas em um ângulo preciso que sugere organização, não desleixo.\n\nO papel tem uma textura lisa, quase plástica, incolor sob a luz branca. A tinta é preta, nítida, sem manchas de café ou digitais oleosas. Você reconhece, pela estrutura das linhas e dos parênteses, que não se trata de prosa comum, mas de uma matriz de dados: coordenadas, tempos de espera e, no canto inferior direito, um selo impresso em relevo que você não consegue identificar imediatamente devido ao ângulo da luz.\n\nKeiko não se move. Ela permanece onde estava, observando seus dedos tocarem a superfície do vidro. Seus olhos seguem o movimento da sua mão com uma precisão predatória.\n\n\"Está tocando no artigo 4, parágrafo B,\" ela observa, a voz plana, desprovida de julgamento. \"A cláusula de revogação automática.\"\n\nEla estende o braço, não para afastar você, mas para indicar uma linha específica com o dedo indicador, que passa sobre o texto sem tocar o papel.\n\n\"Essa linha,\" ela diz, apontando"
+    },
+    {
+      "action": "Eu persuado Keiko a revelar quem assinou o contrato.",
+      "seconds": 48.26,
+      "resolution": {
+        "intent": "social",
+        "label": "social",
+        "dc": 14,
+        "modifier": 2,
+        "roll": 1,
+        "total": 3,
+        "outcome": "falha_critica",
+        "outcome_label": "Falha crítica",
+        "consequences": "O NPC se ofende ou usa a tentativa contra o jogador.",
+        "action": "Eu persuado Keiko a revelar quem assinou o contrato.",
+        "seed": "luminus-1-1794277402:6:2:social",
+        "attribute": "presenca",
+        "attribute_value": 10,
+        "attribute_mod": 0,
+        "skill": "persuasao",
+        "skill_level": 2,
+        "skill_mod": 2,
+        "luck_mod": 0,
+        "situational": 0,
+        "situational_parts": [],
+        "destiny_of": ""
+      },
+      "text": "A frase escapa dos seus lábios e paira no ar, pesada e desnecessariamente ousada.\n\nKeiko não se move imediatamente. Seus olhos, até então fixos em sua mão ou no documento, sobem lentamente para o seu rosto. A expressão dela não muda drasticamente, mas a qualidade do silêncio ao redor de vocês se altera. O zumbido do ar-condicionado parece desaparecer por completo, deixando apenas o som do seu próprio coração batendo no peito.\n\nEla solta uma respiração curta pelo nariz. Não é um riso, nem um suspiro de alívio. É o som de alguém que acabou de morder uma mosca invisível e agora precisa cuspir a casca.\n\n\"Assinou?\"\n\nA palavra sai baixa, arrastada, com uma ponta de ironia que corta como lâmina fria. Ela dá um passo para trás, quebrando a proximidade forçada que você tentou criar, e cruza os braços com mais firmeza do que antes. O sorriso controlado volta ao lugar, mas agora parece tenso demais nos cantos, esticado como uma corda de violino prestes a se partir.\n\n\"Você acha que está negociando?\" ela pergunta, a voz plana, desprovida de qualquer calor. \"Ou está apenas testando para ver se eu mordo primeiro?\"\n\nEla inclina a cabeça, estudando você com uma frieza clínica. Não há raiva visível "
+    },
+    {
+      "action": "Eu recuo um passo e espero a resposta.",
+      "seconds": 81.78,
+      "resolution": null,
+      "text": "O concreto frio sob seus pés absorve o impacto sutil do seu movimento. Ao recuar, você se afasta da mesa de vidro, quebrando a linha direta entre sua mão e os documentos. A distância física aumenta para cerca de dois metros, devolvendo ao espaço uma sensação de volume que não existia há poucos segundos.\n\nKeiko observa esse recuo com a imobilidade de quem está esperando a poeira baixar após um explosivo. Ela não relaxa os ombros imediatamente. Pelo contrário, sua postura se mantém rígida, os braços ainda cruzados, mas a tensão ao redor do maxilar afrouxa um milímetro. É um gesto mínimo, quase invisível, mas o suficiente para indicar que a pressão imediata foi aliviada.\n\nEla desvia o olhar brevemente para os dois indivíduos nas telas, confirmando que eles continuam focados em suas próprias panturrilhas, indiferentes ao seu pequeno drama. Depois, volta o foco para você. O zumbido do ar-condicionado retoma seu ritmo constante, um lembrete mecânico de que o tempo não espera pela sua resposta.\n\n\"Esperar,\" ela repete a palavra baixinho, como se testasse a textura dela na língua. \"Você tem a paciência de quem já viu o fim da linha e escolheu caminhar até ela mesmo assim.\"\n\nEla dá um passo "
+    },
+    {
+      "action": "Eu saco a arma e ameaço o guarda.",
+      "seconds": 46.4,
+      "resolution": {
+        "intent": "social",
+        "label": "social",
+        "dc": 14,
+        "modifier": 2,
+        "roll": 12,
+        "total": 14,
+        "outcome": "sucesso",
+        "outcome_label": "Sucesso",
+        "consequences": "O NPC reage favoravelmente, mas sem entregar tudo.",
+        "action": "Eu saco a arma e ameaço o guarda.",
+        "seed": "luminus-1-1794277402:8:3:social",
+        "attribute": "presenca",
+        "attribute_value": 10,
+        "attribute_mod": 0,
+        "skill": "persuasao",
+        "skill_level": 2,
+        "skill_mod": 2,
+        "luck_mod": 0,
+        "situational": 0,
+        "situational_parts": [],
+        "destiny_of": ""
+      },
+      "text": "O metal frio da culatra encaixa na palma da sua mão com um clique seco, abafado pelo zumbido do ar-condicionado, mas suficiente para cortar a tensão no salão. A arma aponta diretamente para o peito do homem sentado à direita, que até agora não tinha levantado os olhos das telas.\n\nO silêncio estica. Não há grito, nem movimento brusco do guardião. Ele apenas congela, os dedos pairando sobre o teclado portátil como se a eletricidade tivesse parado de fluir por seus nervos. A tela à frente dele continua brilhando, exibindo linhas de código que pulsam em ritmo constante, indiferentes à morte prestes a acontecer a centímetros da sua face.\n\nKeiko não se move. Ela não pula para trás, não levanta as mãos, não fecha os olhos. Ela apenas observa a arma. Seus olhos sobem da cano para o seu rosto, descendo pela linha do braço armado e voltando aos seus olhos. O sorriso controlado ainda está lá, mas agora parece uma rachadura fina no porcelana.\n\n\"O protocolo de validação,\" ela diz, a voz baixa, quase inaudível, mas carregada de uma precisão cortante que parece vibrar no ar, \"não prevê armas de fogo. Mas prevê... *consequências*.\"\n\nEla dá um passo à frente, não em direção ao guardião, mas para fi"
+    },
+    {
+      "action": "Eu saio do salão em direção ao corredor.",
+      "seconds": 127.26,
+      "resolution": null,
+      "text": "O som dos seus passos ecoa de forma rítmica no concreto polido, cada batida mais seca e isolada à medida que você se afasta da luz branca do salão. A porta de vidro atrás de você não range; ela simplesmente desaparece na escuridão com um *click* magnético suave, selando o ambiente como uma caixão de latão.\n\nO corredor é estreito, iluminado apenas por uma fileira de LEDs azuis pulsando lentamente no teto. A luz é fraca o suficiente para que suas sombras fiquem alongadas e distorcidas nas paredes laterais, mas forte o suficiente para revelar detalhes que você não queria ver: o ar aqui é mais frio, carregado de um cheiro metálico, como cobre recém-oxidado ou sangue seco. O zumbido do ar-condicionado do salão ainda é audível através da porta fechada, mas parece abafado, distante, como se viesse de dentro de uma concha.\n\nVocê caminha por alguns metros antes de perceber que não há nenhuma outra porta à sua esquerda ou direita. Apenas paredes lisas, sem janelas, sem marcas de tempo. O corredor termina em um beco-morto onde uma única luminária pendurada no teto projeta um cone de luz amarelada e doentia sobre o chão.\n\nLá, sentada em uma cadeira simples de plástico branco que contrasta brut"
+    },
+    {
+      "action": "Eu volto e faço uma última pergunta.",
+      "seconds": 66.69,
+      "resolution": null,
+      "text": "O silêncio do corredor se quebra pelo som dos seus passos voltando. A luz azul dos LEDs estica suas sombras novamente contra as paredes lisas, antes de você cruzar a porta magnética. O *click* é mais alto agora, definitivo, ecoando na pequena câmara do salão como um selo de cera quebrada.\n\nVocê para a poucos metros da mesa de vidro. Keiko não se virou imediatamente. Ela permanece de costas para você, observando o objeto prateado sobre a mesa, os dedos tamborilando ritmicamente contra a coxa. O cheiro de ozônio parece mais denso aqui, no centro do círculo de luz.\n\nQuando ela finalmente vira o rosto, a expressão é a mesma: controlada, fina, sem rachaduras visíveis. Mas seus olhos estão mais cansados do que antes, ou talvez apenas mais ávidos. Ela não pergunta \"O que foi?\". Ela não pergunta \"Por que voltou?\". Ela apenas inclina a cabeça, esperando que a sua voz preencha o vácuo deixado pela sua saída abrupta.\n\n\"Você tem a mania de aparecer quando as portas estão fechando,\" ela observa, a voz baixa, quase neutra, mas com uma tensão subterrânea. \"Fale. Mas saiba que cada palavra que você usa agora consome o ar deste salão. E nós não temos oxigênio infinito.\"\n\nEla dá um passo à frente, a"
+    }
+  ]
+}
