@@ -568,7 +568,8 @@ Hoje o modificador vem de palavras-chave e estado. Depois:
 | P2-03 — Recibo com as fontes | concluído | `situational_parts` lista item, ferimento, postura e o corte do limite; linha de fontes no recibo do app |
 | P2-04 — Dificuldade por rótulo | concluído | Escolhas mostram "Dificuldade média" em vez do CD cru; números seguem no dado e no recibo |
 | P2-05 — Regeneração determinística | concluído | `regen` reusa o recibo do turno (rewind guarda `pending_resolution`); teste prova d20/seed/total iguais |
-| P2-06 — Destino (1 rerrolagem/capítulo) | pendente | Agora viável: o recibo sobrevive ao regen e pode ser trocado por um novo autorizado |
+| P2-06 — Destino (1 rerrolagem/capítulo) | concluído | `POST /destiny` rerrola com seed `recibo:destino:capítulo`, registra as duas rolagens e o app reescreve via `regen` |
+| P2-07 — Paridade visual do protagonista | concluído | Retrato do protagonista no cabeçalho da cena e na ficha; “Gerar retrato” e ações de arte no menu do card |
 
 ### 18.1 Registro de execução P2
 
@@ -592,3 +593,17 @@ Hoje o modificador vem de palavras-chave e estado. Depois:
   recibo da resposta apagada em `pending_resolution`; o `regen` reaplica esse
   recibo no prompt e no `done`, e o app só mantém o cartão (sem reencenar o dado).
   `test_chat_regen.py` prova d20/seed/total idênticos.
+- **2026-11-09 — P2-06:** `POST /api/sessions/{sid}/destiny` gasta a rerrolagem
+  do capítulo (chave `capítulos+1`). `resolution.reroll` deriva a nova rolagem de
+  `seed:destino:capítulo` (determinística), mantém CD/modificador e marca
+  `destiny_of`. O endpoint restaura o snapshot do turno, guarda a rerrolagem em
+  `pending_resolution`, grava as duas rolagens em `state.destiny.rerolls` e o app
+  reescreve via `regen` — o servidor não rola de novo no chat. `/chapter_status`
+  expõe `destiny` e fechar o capítulo renova o uso. `test_destiny.py` cobre
+  determinismo, 409 no segundo uso, registro duplo e renovação por capítulo.
+- **2026-11-09 — P2-07:** o protagonista deixou de ser um ícone genérico. O
+  cabeçalho da cena e a ficha usam `LuminusAvatar` com o retrato do protagonista
+  (medalhão com a inicial enquanto não houver arte); a ficha ganhou “Gerar
+  retrato” quando o avatar está vazio (usa o pipeline `/characters/{cid}/portraits`,
+  que já funcionava para qualquer `kind`); o menu rápido do card expõe “Gerar
+  retratos” e “Identidade visual” também para protagonistas.

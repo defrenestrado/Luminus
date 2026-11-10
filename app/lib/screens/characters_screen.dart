@@ -1053,6 +1053,8 @@ class _CharacterListState extends State<_CharacterList> {
                     if (v == 'edit') _edit(c);
                     if (v == 'archive') _archive(c);
                     if (v == 'cover') _generateCoverFor(c);
+                    if (v == 'portraits') _generatePortraitsFor(c);
+                    if (v == 'identity') _showIdentity(c);
                     if (v == 'delete') _delete(c);
                   },
                   itemBuilder: (_) => [
@@ -1091,6 +1093,25 @@ class _CharacterListState extends State<_CharacterList> {
                         contentPadding: EdgeInsets.zero,
                         leading: Icon(Icons.auto_awesome, color: kAccent),
                         title: Text('Gerar capa'),
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'portraits',
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          Icons.face_retouching_natural,
+                          color: kAccent,
+                        ),
+                        title: Text('Gerar retratos'),
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'identity',
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(Icons.fingerprint, color: kAccent),
+                        title: Text('Identidade visual'),
                       ),
                     ),
                     const PopupMenuItem(

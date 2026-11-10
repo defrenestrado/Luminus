@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
+import '../destiny.dart';
 import '../local_files.dart';
 import '../story_text.dart';
 import '../theme.dart';
@@ -16,6 +17,7 @@ import '../widgets/dice_roll.dart';
 import '../widgets/fx.dart';
 import '../widgets/game_icon.dart';
 import '../widgets/ornate_frame.dart';
+import '../widgets/session_report.dart';
 
 class _Msg {
   final int id;
@@ -86,6 +88,7 @@ class _ChatScreenState extends State<ChatScreen> {
   Map<String, dynamic>? _commitments;
   List<Map<String, dynamic>>? _castFromDone;
   Map<String, dynamic>? _resolution;
+  Map<String, dynamic>? _destiny;
 
   @override
   void initState() {
@@ -474,6 +477,45 @@ class _ChatScreenState extends State<ChatScreen> {
     } catch (_) {}
   }
 
+  Future<void> _generateProtagonistPortrait() async {
+    final p = _protagonist;
+    if (p == null) return;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const AlertDialog(
+        backgroundColor: kSurface,
+        content: Row(
+          children: [
+            SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            ),
+            SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                'Gerando o retrato do protagonista...\nPode levar alguns minutos.',
+                style: TextStyle(fontSize: 13, height: 1.4),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    try {
+      await ApiClient.generatePortraits(p.id);
+      await _loadProtagonist();
+      if (mounted) Navigator.pop(context);
+      _snack('Retrato do protagonista gerado.');
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      if (mounted) _showSheet();
+    } catch (e) {
+      if (mounted) Navigator.pop(context);
+      _snack(e is String ? e : ApiClient.friendly(e));
+    }
+  }
+
   Future<void> _generateScene() async {
     if (_generatingScene) return;
     setState(() => _generatingScene = true);
@@ -631,7 +673,7 @@ class _ChatScreenState extends State<ChatScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => DraggableScrollableSheet(
+      builder: (sheetContext) => DraggableScrollableSheet(
         expand: false,
         initialChildSize: .78,
         maxChildSize: .95,
@@ -692,6 +734,26 @@ class _ChatScreenState extends State<ChatScreen> {
                               color: kMuted,
                               fontSize: 11.5,
                               height: 1.35,
+                            ),
+                          ),
+                        if ((protagonist['avatar'] ?? '')
+                            .toString()
+                            .isEmpty)
+                          TextButton.icon(
+                            onPressed: () {
+                              Navigator.pop(sheetContext);
+                              _generateProtagonistPortrait();
+                            },
+                            icon: const Icon(
+                              Icons.face_retouching_natural,
+                              size: 15,
+                            ),
+                            label: const Text('Gerar retrato'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: kAccent,
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size(0, 28),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
                           ),
                       ],
@@ -1374,9 +1436,13 @@ class _ChatScreenState extends State<ChatScreen> {
     if (_chaptering) return;
     try {
       final st = await ApiClient.chapterStatus(widget.session.id);
+      final destiny = st['destiny'];
       if (mounted) {
         setState(() {
           _chapterCount = (st['chapters'] as num?)?.toInt() ?? _chapterCount;
+          if (destiny is Map) {
+            _destiny = destiny.map((k, v) => MapEntry(k.toString(), v));
+          }
         });
       }
       if (st['chapter_due'] == true && mounted) {
@@ -1389,6 +1455,11 @@ class _ChatScreenState extends State<ChatScreen> {
             setState(() {
               _chapters = [..._chapters, Chapter.fromJson(chapter)];
               _chapterCount = _chapters.length;
+              _destiny = {
+                'chapter': _chapterCount + 1,
+                'used': false,
+                'available': true,
+              };
               _chaptering = false;
             });
             await _showChapterRecap(chapter);
@@ -1441,6 +1512,56 @@ class _ChatScreenState extends State<ChatScreen> {
       m.id > 0 &&
       _msgs.isNotEmpty &&
       _msgs.last.id == m.id;
+
+  bool get _destinyAvailable => destinyAvailable(_destiny);
+
+  bool _canUseDestiny(_Msg m) => canUseDestiny(
+    isLastAssistant: _canRegen(m),
+    hasReceipt: m.resolution != null,
+    destiny: _destiny,
+    sending: _sending,
+  );
+
+  Future<void> _useDestiny() async {
+    if (_sending || !_destinyAvailable) return;
+    final ok = await _confirm(
+      'Usar o Destino?',
+      'Uma rerrolagem neste capítulo. A rolagem anterior fica registrada e a '
+          'narração será reescrita a partir do novo resultado.',
+    );
+    if (!ok) return;
+    try {
+      final res = await ApiClient.destiny(widget.session.id);
+      final receipt = res['resolution'] is Map
+          ? (res['resolution'] as Map).map((k, v) => MapEntry(k.toString(), v))
+          : null;
+      final destiny = res['destiny'] is Map
+          ? (res['destiny'] as Map).map((k, v) => MapEntry(k.toString(), v))
+          : null;
+      int? lastUserId;
+      for (final m in _msgs.reversed) {
+        if (m.role == 'user') {
+          lastUserId = m.id;
+          break;
+        }
+      }
+      final uid = lastUserId;
+      if (!mounted) return;
+      setState(() {
+        if (uid != null) {
+          _msgs.removeWhere((m) => m.id > uid);
+        }
+        if (receipt != null) _resolution = receipt;
+        _destiny = destiny ?? _destiny;
+        _sending = true;
+      });
+      if (receipt != null) _showDice(receipt);
+      await _streamReply(regen: true);
+    } catch (e) {
+      if (mounted) setState(() => _sending = false);
+      _snack(ApiClient.friendly(e));
+    }
+  }
 
   Future<bool> _confirm(String title, String body) async {
     final ok = await showDialog<bool>(
@@ -1657,6 +1778,16 @@ class _ChatScreenState extends State<ChatScreen> {
                 _edit(m);
               },
             ),
+            if (_canUseDestiny(m))
+              ListTile(
+                leading: const Icon(Icons.auto_awesome, color: kAccent),
+                title: const Text('Usar o Destino'),
+                subtitle: const Text('rerrola o dado · 1 por capítulo'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _useDestiny();
+                },
+              ),
             if (_canRegen(m))
               ListTile(
                 leading: const Icon(Icons.refresh, color: kPrimary),
@@ -2669,6 +2800,35 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  Future<void> _showReport() async {
+    Map<String, dynamic> data;
+    try {
+      data = await ApiClient.sessionReport(widget.session.id);
+    } catch (e) {
+      _snack(ApiClient.friendly(e));
+      return;
+    }
+    if (!mounted) return;
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: kSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: .7,
+        maxChildSize: .95,
+        builder: (_, controller) => ListView(
+          controller: controller,
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 26),
+          children: [SessionReport(data: data)],
+        ),
+      ),
+    );
+  }
+
   Future<void> _showDirector() async {
     Map<String, dynamic> data;
     try {
@@ -3635,7 +3795,10 @@ class _ChatScreenState extends State<ChatScreen> {
                 _bubbleBody(m, false),
                 if (m.resolution != null) ...[
                   const SizedBox(height: 6),
-                  _diceReceipt(m.resolution!),
+                  _diceReceipt(
+                    m.resolution!,
+                    allowDestiny: _canUseDestiny(m),
+                  ),
                 ],
                 if (!m.streaming && m.content.trim().isNotEmpty)
                   Row(
@@ -3802,8 +3965,14 @@ class _ChatScreenState extends State<ChatScreen> {
                   const SizedBox(height: 5),
                   Row(
                     children: [
-                      const Icon(Icons.person_outline, size: 13, color: kMuted),
-                      const SizedBox(width: 5),
+                      LuminusAvatar(
+                        radius: 9,
+                        url: _protagonist!.avatar,
+                        letter: _protagonist!.name.trim().isEmpty
+                            ? '?'
+                            : _protagonist!.name.trim()[0],
+                      ),
+                      const SizedBox(width: 7),
                       Expanded(
                         child: Text(
                           'Você interpreta ${_protagonist!.name}',
@@ -4112,14 +4281,18 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           if (m.resolution != null) ...[
             const SizedBox(height: 10),
-            _diceReceipt(m.resolution!),
+            _diceReceipt(m.resolution!, allowDestiny: _canUseDestiny(m)),
           ],
         ],
       ),
     );
   }
 
-  Widget _diceReceipt(Map<String, dynamic> receipt) {
+  Widget _diceReceipt(
+    Map<String, dynamic> receipt, {
+    bool allowDestiny = false,
+  }) {
+    final isDestiny = (receipt['destiny_of'] ?? '').toString().isNotEmpty;
     final label = (receipt['label'] ?? 'teste').toString();
     final roll = (receipt['roll'] as num?)?.toInt() ?? 0;
     final modifier = (receipt['modifier'] as num?)?.toInt() ?? 0;
@@ -4203,6 +4376,30 @@ class _ChatScreenState extends State<ChatScreen> {
             Text(
               sources,
               style: const TextStyle(color: kMuted, fontSize: 10),
+            ),
+          ],
+          if (isDestiny) ...[
+            const SizedBox(height: 4),
+            const Text(
+              'Destino · rolagem anterior descartada',
+              style: TextStyle(color: kAccent, fontSize: 10),
+            ),
+          ],
+          if (allowDestiny) ...[
+            const SizedBox(height: 2),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _useDestiny,
+                icon: const Icon(Icons.auto_awesome, size: 15),
+                label: const Text('Usar o Destino · 1 por capítulo'),
+                style: TextButton.styleFrom(
+                  foregroundColor: kAccent,
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(0, 30),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
             ),
           ],
         ],
@@ -4953,6 +5150,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 if (v == 'chapters') _showChapters();
                 if (v == 'digest') _openDigest();
                 if (v == 'director') _showDirector();
+                if (v == 'report') _showReport();
                 if (v == 'search') _showSearch();
                 if (v == 'export') _exportChronicle();
                 if (v == 'backlog') _showBacklog();
@@ -5028,6 +5226,14 @@ class _ChatScreenState extends State<ChatScreen> {
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(Icons.monitor_heart_outlined),
                     title: Text('Painel do Diretor'),
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'report',
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.query_stats_outlined),
+                    title: Text('Relatório da sessão'),
                   ),
                 ),
                 const PopupMenuItem(

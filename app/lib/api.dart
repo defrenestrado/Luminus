@@ -1379,6 +1379,22 @@ class ApiClient {
     return jsonDecode(r.body) as Map<String, dynamic>;
   }
 
+  static Future<Map<String, dynamic>> destiny(int sessionId) async {
+    final r = await http
+        .post(_u('/api/sessions/$sessionId/destiny'))
+        .timeout(const Duration(seconds: 20));
+    Map<String, dynamic> data;
+    try {
+      data = jsonDecode(r.body) as Map<String, dynamic>;
+    } catch (_) {
+      data = {};
+    }
+    if (r.statusCode >= 300) {
+      throw _detail(data, r.statusCode, 'Não foi possível usar o Destino.');
+    }
+    return data;
+  }
+
   static Future<Uint8List> tts(String text, {String voice = ''}) async {
     final r = await http
         .post(
@@ -1395,6 +1411,16 @@ class ApiClient {
     final r = await http
         .get(_u('/api/sessions/$sessionId/chapter_status'))
         .timeout(const Duration(seconds: 10));
+    return jsonDecode(r.body) as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> sessionReport(int sessionId) async {
+    final r = await http
+        .get(_u('/api/sessions/$sessionId/report'))
+        .timeout(const Duration(seconds: 15));
+    if (r.statusCode >= 300) {
+      throw _detail({}, r.statusCode, 'Falha ao carregar o relatório.');
+    }
     return jsonDecode(r.body) as Map<String, dynamic>;
   }
 
