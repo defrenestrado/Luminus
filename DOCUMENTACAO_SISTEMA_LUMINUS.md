@@ -428,7 +428,7 @@ ficha/recibo).
 - Vídeo: LTX-Video 2B distilled fp8 em modo cinematográfico padrão
   (`LUMINUS_VIDEO_MODE=cinematic`): keyframe Animagine 1216×704 → I2V
   strength ~0.95, 1024×576, 24 fps, 10 steps, CRF 20, 5 s.
-- `tts.py`: voz padrão `voxcpm/default` via serviço `:3905` (`/health`,
+- `tts.py`: voz padrão `voxcpm/makima` (`LUMINUS_TTS_VOICE`) via serviço `:3905` (`/health`,
   `/voices`, `/tts`), timeout até 5–10 min; divide texto em blocos de 220
   caracteres com pausa 0,12 s; `optimize=False`; cache em `server/tts_cache/`
   com hash incluindo `speed`. Fallbacks explícitos: Kokoro (`pf_dora` etc.),
