@@ -57,7 +57,7 @@ _deepseek_usage = {
     "last_at": 0.0,
 }
 _deepseek_budget_warned = False
-_force_deepseek = False
+_force_deepseek = os.environ.get("LUMINUS_DEEPSEEK_FORCE", "0").strip().lower() in ("1", "true", "on", "yes")
 
 
 def set_force_deepseek(value: bool) -> None:
@@ -173,6 +173,33 @@ def deepseek_status() -> dict:
             "scope": "process",
         },
     }
+
+
+def usage_snapshot() -> dict:
+    """Cópia das contas acumuladas da DeepSeek (para medir um turno)."""
+    with _deepseek_usage_lock:
+        snapshot = dict(_deepseek_usage)
+    snapshot["cost_usd"] = round(float(snapshot.get("cost_usd") or 0.0), 8)
+    return snapshot
+
+
+def usage_delta(before: dict, after: Optional[dict] = None) -> dict:
+    """Diferença entre dois snapshots (tokens/custo gastos no intervalo)."""
+    now = after or usage_snapshot()
+    out = {}
+    for key in (
+        "requests",
+        "prompt_tokens",
+        "completion_tokens",
+        "cache_hit_tokens",
+    ):
+        out[key] = int(now.get(key) or 0) - int(before.get(key) or 0)
+    out["cost_usd"] = round(
+        float(now.get("cost_usd") or 0.0)
+        - float(before.get("cost_usd") or 0.0),
+        8,
+    )
+    return out
 
 
 def _record_deepseek_usage(
@@ -294,6 +321,60 @@ def _deepseek_headers() -> dict:
     }
 
 
+_narration_log_lock = threading.Lock()
+
+
+def _log_narration_event(event: dict) -> None:
+    path = os.environ.get("LUMINUS_NARRATION_PAYLOAD_LOG", "").strip()
+    if not path:
+        return
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with _narration_log_lock:
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(event, ensure_ascii=False) + "\n")
+    except Exception as exc:  # noqa: BLE001
+        print(f"[llm] falha ao gravar payload de narracao: {exc}", flush=True)
+
+
+def _log_narration_payload(payload: dict, kind: str) -> str:
+    call_id = f"{time.time_ns()}-{os.getpid()}"
+    _log_narration_event(
+        {
+            "event": "payload",
+            "call_id": call_id,
+            "ts": time.time(),
+            "kind": kind,
+            "payload": payload,
+        }
+    )
+    return call_id
+
+
+def _log_narration_usage(
+    call_id: str,
+    usage,
+    prompt_est=None,
+    content_chars=None,
+    finish_reason=None,
+    content_words=None,
+) -> None:
+    if not call_id:
+        return
+    _log_narration_event(
+        {
+            "event": "usage",
+            "call_id": call_id,
+            "ts": time.time(),
+            "usage": usage,
+            "prompt_est": prompt_est,
+            "content_chars": content_chars,
+            "content_words": content_words,
+            "finish_reason": finish_reason,
+        }
+    )
+
+
 def _parse_deepseek_sse(line: str) -> Tuple[str, Optional[dict], bool, str]:
     """Interpreta uma linha SSE do DeepSeek: (texto, usage, terminou, motivo)."""
     line = (line or "").strip()
@@ -326,8 +407,11 @@ async def _stream_deepseek(
     started = time.perf_counter()
     prompt_est = _estimate_tokens(messages)
     chars = 0
+    words = 0
+    in_word = False
     usage = None
     payload = _deepseek_payload(model, messages, True, options)
+    narration_call_id = _log_narration_payload(payload, "narration_stream")
     async with httpx.AsyncClient(timeout=None) as client:
         async with client.stream(
             "POST",
@@ -346,6 +430,12 @@ async def _stream_deepseek(
                     usage = chunk_usage
                 if text:
                     chars += len(text)
+                    for ch in text:
+                        if ch.isspace():
+                            in_word = False
+                        elif not in_word:
+                            words += 1
+                            in_word = True
                     yield text
                 if done:
                     if isinstance(options, dict):
@@ -360,6 +450,19 @@ async def _stream_deepseek(
         )
     else:
         _record_deepseek_usage(usage=usage)
+    finish_reason = (
+        str(options.get("_done_reason") or "")
+        if isinstance(options, dict)
+        else ""
+    )
+    _log_narration_usage(
+        narration_call_id,
+        usage,
+        prompt_est,
+        chars,
+        finish_reason=finish_reason,
+        content_words=words,
+    )
     if chars == 0:
         raise RuntimeError("DeepSeek retornou resposta vazia")
     print(
@@ -374,10 +477,16 @@ async def _complete_deepseek(
     messages: List[dict],
     options: Optional[dict] = None,
     fmt: dict | str | None = None,
+    purpose: str = "",
 ) -> str:
     if not _deepseek_key():
         raise RuntimeError("DEEPSEEK_API_KEY ausente")
     payload = _deepseek_payload(model, messages, False, options, fmt)
+    narration_call_id = (
+        _log_narration_payload(payload, purpose)
+        if purpose.startswith("narration") or purpose == "opening"
+        else ""
+    )
     async with httpx.AsyncClient(timeout=None) as client:
         response = await client.post(
             f"{_deepseek_url()}/chat/completions",
@@ -391,12 +500,22 @@ async def _complete_deepseek(
         data = response.json()
     try:
         content = str(data["choices"][0]["message"].get("content") or "")
+        finish_reason = str(data["choices"][0].get("finish_reason") or "")
     except (KeyError, IndexError, TypeError) as exc:
         raise RuntimeError("DeepSeek: resposta sem choices válidos") from exc
+    usage_obj = data.get("usage") if isinstance(data.get("usage"), dict) else None
     _record_deepseek_usage(
-        usage=data.get("usage") if isinstance(data.get("usage"), dict) else None,
+        usage=usage_obj,
         prompt_tokens=_estimate_tokens(messages),
         completion_tokens=max(1, len(content) // 4),
+    )
+    _log_narration_usage(
+        narration_call_id,
+        usage_obj,
+        _estimate_tokens(messages),
+        len(content),
+        finish_reason=finish_reason,
+        content_words=len(content.split()),
     )
     if not content.strip():
         raise RuntimeError("DeepSeek retornou resposta vazia")
@@ -526,9 +645,6 @@ async def _exception_detail(exc: BaseException) -> str:
 
 def _candidates(model: str, base: str | None = None) -> List[tuple[str, str | None]]:
     first = (model or DEFAULT_MODEL).strip()
-    if base is not None:
-        return [(first, base)]
-
     ds = _deepseek_candidate()
     if _force_deepseek:
         if not ds:
@@ -536,6 +652,8 @@ def _candidates(model: str, base: str | None = None) -> List[tuple[str, str | No
                 "DeepSeek forçado, mas a chave/limite não está configurado"
             )
         return [ds]
+    if base is not None:
+        return [(first, base)]
 
     # Sem GPU principal e sem GPU utilitária: o DeepSeek vem antes de qualquer
     # fallback de CPU (que seria lentíssimo). Se o DeepSeek também falhar, o
@@ -780,9 +898,9 @@ async def stream_chat(
     if options is None:
         options = {}
     options["_done_reason"] = ""
-    if base is None:
+    if base is None and not _force_deepseek:
         await _check_vram_cpu_fallback(model)
-    elif _is_utility(base) and not _utility_ok and not force_utility:
+    elif _is_utility(base) and not _utility_ok and not force_utility and not _force_deepseek:
         raise RuntimeError(
             "GPU utilitária indisponível; chamada auxiliar ignorada"
         )
@@ -868,10 +986,11 @@ async def complete(
     fmt: dict | str | None = None,
     base: str | None = None,
     force_utility: bool = False,
+    purpose: str = "",
 ) -> str:
-    if base is None:
+    if base is None and not _force_deepseek:
         await _check_vram_cpu_fallback(model)
-    elif _is_utility(base) and not _utility_ok and not force_utility:
+    elif _is_utility(base) and not _utility_ok and not force_utility and not _force_deepseek:
         raise RuntimeError(
             "GPU utilitária indisponível; chamada auxiliar ignorada"
         )
@@ -886,7 +1005,7 @@ async def complete(
         try:
             if candidate_base == DEEPSEEK_BASE:
                 return await _complete_deepseek(
-                    candidate, messages, options, fmt
+                    candidate, messages, options, fmt, purpose=purpose
                 )
             async with httpx.AsyncClient(
                 timeout=httpx.Timeout(

@@ -1,6 +1,7 @@
 """Testes do vigia de GPUs e do failover de modelo (sem hardware real)."""
 
 import asyncio
+import os
 import unittest
 from unittest import mock
 
@@ -44,7 +45,18 @@ def _devices(main=3, utility=True, main_errors=None):
 
 class TierSelectionTest(unittest.TestCase):
     def setUp(self):
-        self.guard = gg.GpuGuard(probe=lambda: (_devices(), ""))
+        # Hermetico: nao depende do server/.env carregado por outros testes.
+        with mock.patch.dict(
+            os.environ,
+            {
+                "LUMINUS_MODEL_FULL": "luminus-27b",
+                "LUMINUS_MODEL_2GPU": "qwen38-9b-heretic:latest",
+                "LUMINUS_MODEL_1GPU": "qwen38-9b-heretic-q5",
+                "LUMINUS_MODEL_UTILITY": "qwen38-9b-heretic-q5",
+                "LUMINUS_MODEL_CPU": "qwen38-9b-heretic-q5",
+            },
+        ):
+            self.guard = gg.GpuGuard(probe=lambda: (_devices(), ""))
 
     def test_full_with_three_main_gpus(self):
         assessment = self.guard._build(_devices())

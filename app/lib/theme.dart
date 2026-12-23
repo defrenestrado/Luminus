@@ -4,15 +4,15 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 
-const kBg = Color(0xFF08070F);
-const kSurface = Color(0xFF141127);
-const kSurface2 = Color(0xFF1D1838);
-const kBorder = Color(0xFF2B2450);
-const kPrimary = Color(0xFF8B7CF6);
-const kPrimaryDeep = Color(0xFF6C5CE7);
-const kAccent = Color(0xFFF2C879);
+const kBg = Color(0xFF0B0719);
+const kSurface = Color(0xFF14102B);
+const kSurface2 = Color(0xFF1D1740);
+const kBorder = Color(0xFF2E2558);
+const kPrimary = Color(0xFFA855F7);
+const kPrimaryDeep = Color(0xFF7C3AED);
+const kAccent = Color(0xFFF0ABFC);
 const kText = Color(0xFFF3F0FF);
-const kMuted = Color(0xFF9C93B8);
+const kMuted = Color(0xFFA79FC7);
 const kDanger = Color(0xFFE56A6A);
 
 const kSans = 'Manrope';
@@ -34,15 +34,16 @@ TextStyle storyStyle({
 }
 
 ThemeData buildLuminusTheme() {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: kPrimary,
-    brightness: Brightness.dark,
-  ).copyWith(
-    primary: kPrimary,
-    secondary: kAccent,
-    surface: kSurface,
-    error: kDanger,
-  );
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: kPrimary,
+        brightness: Brightness.dark,
+      ).copyWith(
+        primary: kPrimary,
+        secondary: kAccent,
+        surface: kSurface,
+        error: kDanger,
+      );
   final base = ThemeData(
     brightness: Brightness.dark,
     useMaterial3: true,
@@ -121,10 +122,7 @@ ThemeData buildLuminusTheme() {
       }),
       iconTheme: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
-        return IconThemeData(
-          size: 22,
-          color: selected ? kAccent : kMuted,
-        );
+        return IconThemeData(size: 22, color: selected ? kAccent : kMuted);
       }),
     ),
     snackBarTheme: SnackBarThemeData(
@@ -161,7 +159,10 @@ ThemeData buildLuminusTheme() {
             fontWeight: FontWeight.w700,
             letterSpacing: .2,
           ),
-          titleMedium: const TextStyle(color: kText, fontWeight: FontWeight.w600),
+          titleMedium: const TextStyle(
+            color: kText,
+            fontWeight: FontWeight.w600,
+          ),
           bodySmall: const TextStyle(color: kMuted, height: 1.4),
           labelSmall: const TextStyle(color: kMuted, letterSpacing: .6),
         ),
@@ -226,7 +227,12 @@ class SectionHeader extends StatelessWidget {
   final String title;
   final String? action;
   final VoidCallback? onAction;
-  const SectionHeader({super.key, required this.title, this.action, this.onAction});
+  const SectionHeader({
+    super.key,
+    required this.title,
+    this.action,
+    this.onAction,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -234,10 +240,17 @@ class SectionHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 18, 12, 8),
       child: Row(
         children: [
-          Text(title,
-              style: const TextStyle(color: kText, fontSize: 16, fontWeight: FontWeight.w700)),
+          Text(
+            title,
+            style: const TextStyle(
+              color: kText,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const Spacer(),
-          if (action != null) TextButton(onPressed: onAction, child: Text(action!)),
+          if (action != null)
+            TextButton(onPressed: onAction, child: Text(action!)),
         ],
       ),
     );

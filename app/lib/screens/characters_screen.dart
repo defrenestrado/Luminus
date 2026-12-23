@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../api.dart';
 import '../theme.dart';
 import '../widgets/game_icon.dart';
+import 'assistant_screen.dart';
 import 'character_form_screen.dart';
 import 'sessions_screen.dart';
 import 'settings_screen.dart';
@@ -447,6 +448,20 @@ class _CharacterListState extends State<_CharacterList> {
                   _openSessions(c);
                 },
               ),
+            ListTile(
+              leading: const Icon(Icons.auto_awesome, color: kAccent),
+              title: const Text('Conversar com a Luxile'),
+              subtitle: const Text('ficha, voz, ganchos, segredos e melhorias'),
+              onTap: () {
+                Navigator.pop(context);
+                openLuxile(
+                  context,
+                  contextType: 'character',
+                  contextId: c.id,
+                  contextLabel: c.name,
+                );
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.edit_outlined),
               title: const Text('Editar'),
@@ -1050,6 +1065,14 @@ class _CharacterListState extends State<_CharacterList> {
                   padding: EdgeInsets.zero,
                   onSelected: (v) {
                     if (v == 'play') _openSessions(c);
+                    if (v == 'luxile') {
+                      openLuxile(
+                        context,
+                        contextType: 'character',
+                        contextId: c.id,
+                        contextLabel: c.name,
+                      );
+                    }
                     if (v == 'edit') _edit(c);
                     if (v == 'archive') _archive(c);
                     if (v == 'cover') _generateCoverFor(c);
@@ -1067,6 +1090,14 @@ class _CharacterListState extends State<_CharacterList> {
                           title: Text('Nova história'),
                         ),
                       ),
+                    const PopupMenuItem(
+                      value: 'luxile',
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(Icons.auto_awesome, color: kAccent),
+                        title: Text('Conversar com a Luxile'),
+                      ),
+                    ),
                     const PopupMenuItem(
                       value: 'edit',
                       child: ListTile(

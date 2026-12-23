@@ -32,6 +32,7 @@ import httpx
 import llm
 import metrics
 import prompts
+import text_sanitize
 
 
 class NpcForgeError(RuntimeError):
@@ -478,7 +479,7 @@ def _normalize_draft(draft: Dict[str, Any]) -> Dict[str, Any]:
             out[key] = [str(item).strip()[:40] for item in value if str(item).strip()][:8]
         else:
             out[key] = "" if value is None else str(value).strip()
-    return out
+    return text_sanitize.clean_character_draft(out)
 
 
 def _missing(draft: Dict[str, Any]) -> List[str]:
@@ -619,9 +620,12 @@ Regras:
 - "personality": mostre a contradição e como ela aparece em cena.
 - "backstory": só o que explica o presente e cria ganchos; não escreva biografia.
 - "speech_style": ritmo, vocabulário, tiques, formalidade e o que a pessoa evita.
+  Inclua uma assinatura de voz: 2 ou 3 marcas concretas que só este personagem usa
+  (uma palavra recorrente, um jeito de cortar a frase, um assunto que desvia).
 - "greeting": cena/fala inicial em 2a pessoa, ação entre *asteriscos* e diálogo
-  entre aspas. Não fale/decida pelo jogador.
-- "example_dialogue": 2 a 4 falas que só funcionariam com ESTE personagem.
+  entre aspas. Não fale/decida pelo jogador e não comece com "O cheiro de...".
+- "example_dialogue": 2 a 4 falas que só funcionariam com ESTE personagem; se
+  qualquer outra ficha pudesse dizer a mesma frase, reescreva.
 - "appearance": detalhes sensoriais com função, não catálogo.
 - "tags": 3 a 6 tags curtas e úteis.
 - Se a premissa for adulta/NSFW, mantenha o tom com maturidade e consentimento;

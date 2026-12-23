@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS characters (
     secrets TEXT NOT NULL DEFAULT '',
     example_dialogue TEXT NOT NULL DEFAULT '',
     tags TEXT NOT NULL DEFAULT '',
+    kagesekai_id TEXT NOT NULL DEFAULT '',
     world_id INTEGER,
     model TEXT NOT NULL DEFAULT '',
     voice TEXT NOT NULL DEFAULT '',
@@ -86,6 +87,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     opening_generated INTEGER NOT NULL DEFAULT 0,
     scene_image TEXT NOT NULL DEFAULT '',
     scene_prompt TEXT NOT NULL DEFAULT '',
+    scene_video TEXT NOT NULL DEFAULT '',
     ledger TEXT NOT NULL DEFAULT '',
     recap TEXT NOT NULL DEFAULT '',
     archived INTEGER NOT NULL DEFAULT 0,
@@ -268,6 +270,48 @@ CREATE TABLE IF NOT EXISTS mana (
     last_daily REAL NOT NULL DEFAULT 0,
     updated_at REAL NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS assets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL DEFAULT 'image',
+    role TEXT NOT NULL DEFAULT 'scene',
+    path TEXT NOT NULL,
+    prompt TEXT NOT NULL DEFAULT '',
+    seed INTEGER NOT NULL DEFAULT 0,
+    cost INTEGER NOT NULL DEFAULT 0,
+    rating TEXT NOT NULL DEFAULT 'sfw',
+    character_id INTEGER,
+    story_id INTEGER,
+    session_id INTEGER,
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_assets_character ON assets(character_id);
+CREATE INDEX IF NOT EXISTS idx_assets_story ON assets(story_id);
+CREATE INDEX IF NOT EXISTS idx_assets_session ON assets(session_id);
+CREATE TABLE IF NOT EXISTS personas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    appearance TEXT NOT NULL DEFAULT '',
+    personality TEXT NOT NULL DEFAULT '',
+    story_id INTEGER,
+    created_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS stories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    world_id INTEGER,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    rating TEXT NOT NULL DEFAULT 'sfw',
+    tags TEXT NOT NULL DEFAULT '[]',
+    cover TEXT NOT NULL DEFAULT '',
+    opening TEXT NOT NULL DEFAULT '',
+    cast_ids TEXT NOT NULL DEFAULT '[]',
+    cast_map TEXT NOT NULL DEFAULT '{}',
+    default_character_id INTEGER,
+    archived INTEGER NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL,
+    FOREIGN KEY(world_id) REFERENCES worlds(id) ON DELETE SET NULL
+);
 """
 
 
@@ -290,16 +334,48 @@ def init():
     _ensure_column(conn, "characters", "archived", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "characters", "attributes", "TEXT NOT NULL DEFAULT '{}'")
     _ensure_column(conn, "characters", "skills", "TEXT NOT NULL DEFAULT '{}'")
+    _ensure_column(conn, "characters", "kagesekai_id", "TEXT NOT NULL DEFAULT ''")
     _ensure_column(conn, "sessions", "archived", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "sessions", "ledger", "TEXT NOT NULL DEFAULT ''")
     _ensure_column(conn, "sessions", "recap", "TEXT NOT NULL DEFAULT ''")
     _ensure_column(conn, "sessions", "opening_generated", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "sessions", "scene_image", "TEXT NOT NULL DEFAULT ''")
     _ensure_column(conn, "sessions", "scene_prompt", "TEXT NOT NULL DEFAULT ''")
+    _ensure_column(conn, "sessions", "scene_video", "TEXT NOT NULL DEFAULT ''")
     _ensure_column(conn, "sessions", "parent_id", "INTEGER")
     _ensure_column(conn, "sessions", "branch_from", "INTEGER")
     _ensure_column(conn, "sessions", "place_id", "INTEGER")
     _ensure_column(conn, "threads", "last_turn", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "stories", "visibility", "TEXT NOT NULL DEFAULT 'private'")
+    _ensure_column(conn, "stories", "review_state", "TEXT NOT NULL DEFAULT 'draft'")
+    _ensure_column(conn, "stories", "synopsis", "TEXT NOT NULL DEFAULT ''")
+    _ensure_column(conn, "stories", "plays", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "stories", "likes", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "sessions", "story_id", "INTEGER")
+    _ensure_column(conn, "session_events", "first_token_seconds", "REAL NOT NULL DEFAULT 0")
+    _ensure_column(conn, "session_events", "planner_seconds", "REAL NOT NULL DEFAULT 0")
+    _ensure_column(conn, "session_events", "prompt_tokens", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "session_events", "completion_tokens", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "session_events", "cache_hit_tokens", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "session_events", "cost_usd", "REAL NOT NULL DEFAULT 0")
+    _ensure_column(conn, "stories", "narrative", "TEXT NOT NULL DEFAULT ''")
+    # Resumo condensado dos capitulos antigos (fora da janela recente).
+    _ensure_column(
+        conn, "sessions", "chapters_summary", "TEXT NOT NULL DEFAULT ''"
+    )
+    # Sincronizacao PC <-> celular: identidade estavel entre aparelhos.
+    for _table in (
+        "worlds",
+        "places",
+        "characters",
+        "stories",
+        "sessions",
+        "messages",
+    ):
+        _ensure_column(conn, _table, "sync_id", "TEXT NOT NULL DEFAULT ''")
+        conn.execute(
+            f"CREATE INDEX IF NOT EXISTS idx_{_table}_sync ON {_table}(sync_id)"
+        )
     default_attrs = json.dumps(
         {"corpo": 10, "mente": 10, "presenca": 10, "sorte": 10},
         ensure_ascii=False,

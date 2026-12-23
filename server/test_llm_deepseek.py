@@ -106,7 +106,7 @@ class DeepSeekProtocolTest(unittest.TestCase):
             'data: {"choices":[{"delta":{"content":"Olá"},'
             '"finish_reason":null}]}'
         )
-        text, usage, done = llm._parse_deepseek_sse(line)
+        text, usage, done, reason = llm._parse_deepseek_sse(line)
         self.assertEqual(text, "Olá")
         self.assertIsNone(usage)
         self.assertFalse(done)
@@ -116,13 +116,17 @@ class DeepSeekProtocolTest(unittest.TestCase):
             'data: {"choices":[],"usage":{"prompt_tokens":10,'
             '"completion_tokens":2}}'
         )
-        text, usage, done = llm._parse_deepseek_sse(line)
+        text, usage, done, reason = llm._parse_deepseek_sse(line)
         self.assertEqual(text, "")
         self.assertEqual(usage["prompt_tokens"], 10)
         self.assertFalse(done)
         self.assertTrue(llm._parse_deepseek_sse("data: [DONE]")[2])
-        self.assertEqual(llm._parse_deepseek_sse(": keep-alive"), ("", None, False))
-        self.assertEqual(llm._parse_deepseek_sse("data: not-json"), ("", None, False))
+        self.assertEqual(
+            llm._parse_deepseek_sse(": keep-alive"), ("", None, False, "")
+        )
+        self.assertEqual(
+            llm._parse_deepseek_sse("data: not-json"), ("", None, False, "")
+        )
 
     def test_payload(self):
         payload = llm._deepseek_payload(
@@ -203,7 +207,7 @@ class DeepSeekDispatchTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(chunks, ["a", "b"])
 
     async def test_complete_dispatches_to_deepseek(self):
-        async def fake_complete(model, messages, options, fmt):
+        async def fake_complete(model, messages, options, fmt, purpose=""):
             return "ok"
 
         with mock.patch.object(llm, "_complete_deepseek", fake_complete):

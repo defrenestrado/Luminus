@@ -1,0 +1,773 @@
+{
+  "source": "KAGESEKAI galleries (media sprites)",
+  "characters": {
+    "Cinnamon": {
+      "neutral": {
+        "media_id": "6b1ea147cc5255cc467d451a",
+        "url": "https://media.kagesekai.ai/uploads/images/84cf34d9-b44a-466c-89bc-009b646d9ea8_original.png"
+      },
+      "surprised": {
+        "media_id": "6b1ea165cc5255cc467d6005",
+        "url": "https://media.kagesekai.ai/uploads/images/afd19e15-b8cc-4aab-82fa-1e5ac2e3d692_original.png"
+      },
+      "smug": {
+        "media_id": "6b1ea165cc5255cc467d601a",
+        "url": "https://media.kagesekai.ai/uploads/images/aee32ef6-9533-4f82-bce8-e30be75ebe69_original.png"
+      },
+      "laughing": {
+        "media_id": "6b1ea165cc5255cc467d602c",
+        "url": "https://media.kagesekai.ai/uploads/images/7a037406-1f4b-43a3-b1ca-fe14fb21af22_original.png"
+      },
+      "smile": {
+        "media_id": "6b1ea165cc5255cc467d605a",
+        "url": "https://media.kagesekai.ai/uploads/images/6675b699-1699-46a2-90cd-773841dae081_original.png"
+      },
+      "tired": {
+        "media_id": "6b1ea165cc5255cc467d6046",
+        "url": "https://media.kagesekai.ai/uploads/images/cbdf2baf-7797-4cc0-b276-af684784ff9d_original.png"
+      },
+      "determined": {
+        "media_id": "6b1ea165cc5255cc467d6055",
+        "url": "https://media.kagesekai.ai/uploads/images/55711d1d-4cb1-4c9a-82a6-a6aad4485169_original.png"
+      },
+      "angry": {
+        "media_id": "6b1ea165cc5255cc467d606c",
+        "url": "https://media.kagesekai.ai/uploads/images/f41e48e4-3d47-42b3-acc2-d60f3bfa7c3a_original.png"
+      },
+      "embarrassed": {
+        "media_id": "6b1ea165cc5255cc467d6078",
+        "url": "https://media.kagesekai.ai/uploads/images/4005783f-94a3-4712-a945-20b9e87c25d8_original.png"
+      },
+      "thinking": {
+        "media_id": "6b1ea165cc5255cc467d6081",
+        "url": "https://media.kagesekai.ai/uploads/images/35f4fd11-b46a-4a3f-ba25-7289ca5d0ce8_original.png"
+      }
+    },
+    "Lumi": {
+      "neutral": {
+        "media_id": "6b1fe093df64ebe696ca3fc8",
+        "url": "https://media.kagesekai.ai/uploads/images/69b25ddc-8b26-4c7f-8179-4cf52aee9949_original.png"
+      },
+      "tired": {
+        "media_id": "6b1fe10edf64ebe696ca9f57",
+        "url": "https://media.kagesekai.ai/uploads/images/455dac52-1c63-49d8-ac53-e155929b1841_original.png"
+      },
+      "thinking": {
+        "media_id": "6b1fe10edf64ebe696ca9fe9",
+        "url": "https://media.kagesekai.ai/uploads/images/e4fc9c25-ffb1-498a-aa89-fc8b89d578d5_original.png"
+      },
+      "embarrassed": {
+        "media_id": "6b1fe10edf64ebe696caa079",
+        "url": "https://media.kagesekai.ai/uploads/images/4a2c11ce-2229-4580-a422-1cbaaaeb3774_original.png"
+      },
+      "afraid": {
+        "media_id": "6b1fe10edf64ebe696caa0f5",
+        "url": "https://media.kagesekai.ai/uploads/images/4c3f8eb3-6366-4600-bc66-5eab7e11b0d0_original.png"
+      },
+      "angry": {
+        "media_id": "6b1fe10edf64ebe696caa167",
+        "url": "https://media.kagesekai.ai/uploads/images/ecf814b2-17fd-4367-bdb8-9829aeca8e5a_original.png"
+      },
+      "smug": {
+        "media_id": "6b1fe10edf64ebe696caa1c1",
+        "url": "https://media.kagesekai.ai/uploads/images/6d37b0f8-630e-4007-9fe0-4dc8cabf65ab_original.png"
+      },
+      "sad": {
+        "media_id": "6b1fe10edf64ebe696caa21c",
+        "url": "https://media.kagesekai.ai/uploads/images/b51b89e9-071d-42aa-987d-e744e5b9259e_original.png"
+      },
+      "determined": {
+        "media_id": "6b1fe10edf64ebe696caa233",
+        "url": "https://media.kagesekai.ai/uploads/images/9d069232-5751-4713-8ca7-fcab71c33cac_original.png"
+      },
+      "surprised": {
+        "media_id": "6b1fe10edf64ebe696caa26c",
+        "url": "https://media.kagesekai.ai/uploads/images/ac7483c1-8ba5-433d-b9b8-ee433741aa07_original.png"
+      }
+    },
+    "Zebedeu": {
+      "neutral": {
+        "media_id": "6b1f6cf5028785b669a04536",
+        "url": "https://media.kagesekai.ai/uploads/images/e21725cb-cded-4eca-b8bd-e31e9599512f_original.png"
+      },
+      "smile": {
+        "media_id": "6b1f6d0e028785b669a0563c",
+        "url": "https://media.kagesekai.ai/uploads/images/08417e07-3af5-4c62-8a87-497b892886be_original.png"
+      },
+      "thinking": {
+        "media_id": "6b1f6d26028785b669a064a5",
+        "url": "https://media.kagesekai.ai/uploads/images/1ad7d7d7-9318-4595-9c53-a1952f92d251_original.png"
+      },
+      "smug": {
+        "media_id": "6b1f6d40028785b669a070d4",
+        "url": "https://media.kagesekai.ai/uploads/images/af017b2a-c79d-4f0e-906d-5de1b1bdb375_original.png"
+      },
+      "surprised": {
+        "media_id": "6b1f6d5d028785b669a0871b",
+        "url": "https://media.kagesekai.ai/uploads/images/a243a6aa-2134-4b78-aafe-ab0c8b478e20_original.png"
+      },
+      "happy": {
+        "media_id": "6b1f6d75028785b669a09686",
+        "url": "https://media.kagesekai.ai/uploads/images/1c5e0eee-9e64-4094-97fa-71a74c5a8148_original.png"
+      },
+      "tired": {
+        "media_id": "6b1f6d8e028785b669a0b4e6",
+        "url": "https://media.kagesekai.ai/uploads/images/e811eae5-ef82-4998-8b0f-551095707a8b_original.png"
+      },
+      "tense": {
+        "media_id": "6b1f6da7028785b669a0c849",
+        "url": "https://media.kagesekai.ai/uploads/images/7e991ff8-1161-4bc6-9b09-a51376be2706_original.png"
+      },
+      "sad": {
+        "media_id": "6b1f6dc2028785b669a0d352",
+        "url": "https://media.kagesekai.ai/uploads/images/4d51de21-aeae-4901-8177-236ce2cd74a8_original.png"
+      },
+      "afraid": {
+        "media_id": "6b1f6dde028785b669a0e9b7",
+        "url": "https://media.kagesekai.ai/uploads/images/cd17477b-fe99-4a34-bd7f-a17ae99f0925_original.png"
+      }
+    },
+    "Nana": {
+      "neutral": {
+        "media_id": "6b21d2b274cb35fb35d2b234",
+        "url": "https://media.kagesekai.ai/uploads/images/36a77c4f-3aa0-4f1e-bec1-5ac45b9d7ee5_original.png"
+      },
+      "smile": {
+        "media_id": "6b21d2d074cb35fb35d2d27a",
+        "url": "https://media.kagesekai.ai/uploads/images/21b0ca6f-d010-46ca-9132-5349edc29013_original.png"
+      },
+      "suspicious": {
+        "media_id": "6b21d2ed74cb35fb35d2ed86",
+        "url": "https://media.kagesekai.ai/uploads/images/a622070a-4a3a-417a-9503-afd6f313d9b9_original.png"
+      },
+      "angry": {
+        "media_id": "6b21d30674cb35fb35d30221",
+        "url": "https://media.kagesekai.ai/uploads/images/16776847-37c8-4947-a30e-11f99544963a_original.png"
+      },
+      "tired": {
+        "media_id": "6b21d31e74cb35fb35d316e5",
+        "url": "https://media.kagesekai.ai/uploads/images/acfc54e7-368e-4153-9a6c-ff972568d685_original.png"
+      },
+      "surprised": {
+        "media_id": "6b21d33774cb35fb35d32569",
+        "url": "https://media.kagesekai.ai/uploads/images/a105e250-aace-430c-9ee3-c6f3c010f6fc_original.png"
+      },
+      "thinking": {
+        "media_id": "6b21d35074cb35fb35d33c8d",
+        "url": "https://media.kagesekai.ai/uploads/images/b9586e34-d516-46a5-be71-c641f12ba613_original.png"
+      },
+      "sad": {
+        "media_id": "6b21d36b74cb35fb35d34e30",
+        "url": "https://media.kagesekai.ai/uploads/images/20bb9b20-e37b-4c2c-97f5-67acf757d500_original.png"
+      },
+      "determined": {
+        "media_id": "6b21d38774cb35fb35d3602f",
+        "url": "https://media.kagesekai.ai/uploads/images/1540a42d-4147-484f-9ddd-76c65d146e5b_original.png"
+      },
+      "tense": {
+        "media_id": "6b21d3a674cb35fb35d37afa",
+        "url": "https://media.kagesekai.ai/uploads/images/82c54c8b-fcd5-4e45-9e30-06ee4d3798e9_original.png"
+      }
+    },
+    "Helena Han": {
+      "neutral": {
+        "media_id": "6b21d85d1ae1745dc2637ae8",
+        "url": "https://media.kagesekai.ai/uploads/images/459421f2-b684-4f9a-92d9-41d8f1067a64_original.png"
+      },
+      "sad": {
+        "media_id": "6b21d87c1ae1745dc2638cdb",
+        "url": "https://media.kagesekai.ai/uploads/images/c185a924-5c43-4889-9c74-0fc3d1b39d0e_original.png"
+      },
+      "thinking": {
+        "media_id": "6b21d87c1ae1745dc2638d7f",
+        "url": "https://media.kagesekai.ai/uploads/images/8aab871f-3742-463d-82bc-ff0492d7bcc7_original.png"
+      },
+      "surprised": {
+        "media_id": "6b21d87c1ae1745dc2638e1c",
+        "url": "https://media.kagesekai.ai/uploads/images/60a52193-a602-4873-be0a-06267035b1f7_original.png"
+      },
+      "smug": {
+        "media_id": "6b21d87c1ae1745dc2638e67",
+        "url": "https://media.kagesekai.ai/uploads/images/cb339bf2-03bf-4433-9a59-970fbfabd306_original.png"
+      },
+      "determined": {
+        "media_id": "6b21d87c1ae1745dc2638ee0",
+        "url": "https://media.kagesekai.ai/uploads/images/38623f88-632d-40da-8642-c2de24707202_original.png"
+      },
+      "angry": {
+        "media_id": "6b21d87c1ae1745dc2638f3d",
+        "url": "https://media.kagesekai.ai/uploads/images/c68c10a8-0a84-4646-86a9-9cb4358d59ef_original.png"
+      },
+      "afraid": {
+        "media_id": "6b21d87c1ae1745dc2638f88",
+        "url": "https://media.kagesekai.ai/uploads/images/06b4f570-daa5-4174-9e7a-4a6c81ea242b_original.png"
+      },
+      "embarrassed": {
+        "media_id": "6b21d87c1ae1745dc2638fd7",
+        "url": "https://media.kagesekai.ai/uploads/images/3c37cd11-df1c-4c0b-94d7-ce40a6e85efe_original.png"
+      },
+      "tired": {
+        "media_id": "6b21d87c1ae1745dc2639001",
+        "url": "https://media.kagesekai.ai/uploads/images/ed32fb40-da35-4e42-ad3f-f286a4ce73f1_original.png"
+      }
+    },
+    "Anselmo": {
+      "neutral": {
+        "media_id": "6b21d9c5d5e360b2a023d7b8",
+        "url": "https://media.kagesekai.ai/uploads/images/7d8372e8-9ba9-46c1-861e-2afb4932dc77_original.png"
+      },
+      "smile": {
+        "media_id": "6b21d9ded5e360b2a023e1f9",
+        "url": "https://media.kagesekai.ai/uploads/images/fbd03015-1a92-4316-9b46-d8e779a39635_original.png"
+      },
+      "tense": {
+        "media_id": "6b21d9ded5e360b2a023e237",
+        "url": "https://media.kagesekai.ai/uploads/images/529e5fe7-024a-4ed6-b988-de803dee9ecc_original.png"
+      },
+      "thinking": {
+        "media_id": "6b21d9ded5e360b2a023e26f",
+        "url": "https://media.kagesekai.ai/uploads/images/1e609f70-3530-49f2-8b68-b65634533cde_original.png"
+      },
+      "confused": {
+        "media_id": "6b21d9ded5e360b2a023e296",
+        "url": "https://media.kagesekai.ai/uploads/images/9d73d303-f24d-4c44-9824-4d0399c0e0cd_original.png"
+      },
+      "surprised": {
+        "media_id": "6b21dae480c21c5ee8311148",
+        "url": "https://media.kagesekai.ai/uploads/images/94a9790a-a6be-4c86-a2c8-81160fb3e712_original.png"
+      },
+      "angry": {
+        "media_id": "6b21dae480c21c5ee8311191",
+        "url": "https://media.kagesekai.ai/uploads/images/37037bc6-c02a-48a6-94b2-15667b5df154_original.png"
+      },
+      "tired": {
+        "media_id": "6b21dae480c21c5ee83111dc",
+        "url": "https://media.kagesekai.ai/uploads/images/0b9c8fab-aa58-4cba-8368-20e9131787ac_original.png"
+      },
+      "praying": {
+        "media_id": "6b21dae480c21c5ee8311219",
+        "url": "https://media.kagesekai.ai/uploads/images/d5d087de-60f4-4e78-a65b-62306999e0b2_original.png"
+      },
+      "suspicious": {
+        "media_id": "6b21dae480c21c5ee8311242",
+        "url": "https://media.kagesekai.ai/uploads/images/39adec8b-d1db-4d1b-8ab3-e9d0bae906a5_original.png"
+      }
+    },
+    "Barley Feng": {
+      "neutral": {
+        "media_id": "6b21dc43da81fa2a210ffd19",
+        "url": "https://media.kagesekai.ai/uploads/images/0859c66b-7a26-4323-8fc3-22e8c1c6377b_original.png"
+      },
+      "angry": {
+        "media_id": "6b21dc60da81fa2a21101838",
+        "url": "https://media.kagesekai.ai/uploads/images/27dbf1bc-2674-455f-a87d-b52fee8b4908_original.png"
+      },
+      "smile": {
+        "media_id": "6b21dc60da81fa2a211018da",
+        "url": "https://media.kagesekai.ai/uploads/images/2518497d-45dd-437f-88ea-456b969df0b8_original.png"
+      },
+      "surprised": {
+        "media_id": "6b21dc60da81fa2a2110196b",
+        "url": "https://media.kagesekai.ai/uploads/images/b9e023bb-197d-4e12-8400-950512d5227a_original.png"
+      },
+      "sad": {
+        "media_id": "6b21dc60da81fa2a211019d8",
+        "url": "https://media.kagesekai.ai/uploads/images/98de019c-01f1-4f20-9284-b5f178c83d67_original.png"
+      },
+      "smug": {
+        "media_id": "6b21dc60da81fa2a21101a44",
+        "url": "https://media.kagesekai.ai/uploads/images/1ecb0f3a-144f-4aba-a4df-d782785e8d29_original.png"
+      },
+      "embarrassed": {
+        "media_id": "6b21dc60da81fa2a21101a9f",
+        "url": "https://media.kagesekai.ai/uploads/images/18e73bce-f1e8-4ceb-a77a-2c318266ee8f_original.png"
+      },
+      "laughing": {
+        "media_id": "6b21dc60da81fa2a21101ae8",
+        "url": "https://media.kagesekai.ai/uploads/images/534be815-4b95-4657-933b-e79bb9d784ff_original.png"
+      },
+      "afraid": {
+        "media_id": "6b21dc60da81fa2a21101b22",
+        "url": "https://media.kagesekai.ai/uploads/images/dec506d3-77bd-49d1-924e-a2a36642985b_original.png"
+      },
+      "thinking": {
+        "media_id": "6b21dc60da81fa2a21101b49",
+        "url": "https://media.kagesekai.ai/uploads/images/22237d89-22b4-42b3-8426-70c9f6ad987a_original.png"
+      }
+    },
+    "Milim": {
+      "neutral": {
+        "media_id": "6b21dd1f89b840a9b0cd8b1d",
+        "url": "https://media.kagesekai.ai/uploads/images/a5ca9534-73f5-46df-b35c-0a6d375b10b7_original.png"
+      },
+      "smile": {
+        "media_id": "6b21dd3789b840a9b0cda226",
+        "url": "https://media.kagesekai.ai/uploads/images/6e3d8a4f-a209-42bc-b636-357ce0a9cb54_original.png"
+      },
+      "afraid": {
+        "media_id": "6b21dd4e89b840a9b0cdae93",
+        "url": "https://media.kagesekai.ai/uploads/images/13837afa-93b4-48d7-8807-acc0de94b1b7_original.png"
+      },
+      "tense": {
+        "media_id": "6b21dd6c89b840a9b0cdc631",
+        "url": "https://media.kagesekai.ai/uploads/images/d09e3ebc-4922-4a96-bb4d-0859887d9904_original.png"
+      },
+      "happy": {
+        "media_id": "6b21dd78923bd139c4b46889",
+        "url": "https://media.kagesekai.ai/uploads/images/a81164fa-15ce-4d79-aaa4-7ea6e1b5a58a_original.png"
+      },
+      "embarrassed": {
+        "media_id": "6b21dd8489b840a9b0cdd4e0",
+        "url": "https://media.kagesekai.ai/uploads/images/cf2a9154-e53b-40e8-96f9-aca4cfa72da5_original.png"
+      },
+      "thinking": {
+        "media_id": "6b21dd9b89b840a9b0cdde7e",
+        "url": "https://media.kagesekai.ai/uploads/images/395f30be-8521-49ba-be61-ca338ad6acd7_original.png"
+      },
+      "suspicious": {
+        "media_id": "6b21dda9923bd139c4b482e3",
+        "url": "https://media.kagesekai.ai/uploads/images/a84f38b6-7a60-424c-b481-01280fa4b23a_original.png"
+      },
+      "surprised": {
+        "media_id": "6b21ddc3923bd139c4b49595",
+        "url": "https://media.kagesekai.ai/uploads/images/df308814-ce2a-4be4-8e4f-27f8cd304462_original.png"
+      },
+      "smug": {
+        "media_id": "6b21ddd989b840a9b0ce0431",
+        "url": "https://media.kagesekai.ai/uploads/images/f9aef213-df1a-4412-9607-e447241d2f3f_original.png"
+      },
+      "sad": {
+        "media_id": "6b21dddf923bd139c4b4aa65",
+        "url": "https://media.kagesekai.ai/uploads/images/66a7dacd-3ab8-41dc-a904-02f53243d1e3_original.png"
+      },
+      "crying": {
+        "media_id": "6b21ddfb923bd139c4b4bafc",
+        "url": "https://media.kagesekai.ai/uploads/images/3ef1fabb-24ae-46ab-b05c-a574cd86124a_original.png"
+      },
+      "angry": {
+        "media_id": "6b21de15923bd139c4b4c99b",
+        "url": "https://media.kagesekai.ai/uploads/images/3eebf9f3-9a95-4390-9dae-5a457102add8_original.png"
+      },
+      "determined": {
+        "media_id": "6b21de31923bd139c4b4db3d",
+        "url": "https://media.kagesekai.ai/uploads/images/3af1a571-743a-444e-9844-0b50c4acef4d_original.png"
+      }
+    },
+    "Zoiya": {
+      "neutral": {
+        "media_id": "6b21dee2438f42127fcf88ff",
+        "url": "https://media.kagesekai.ai/uploads/images/eaa90579-18a1-4f67-b0c3-e6bc91c26b1e_original.png"
+      },
+      "smug": {
+        "media_id": "6b21defd438f42127fcf9d59",
+        "url": "https://media.kagesekai.ai/uploads/images/6b4b553a-db3d-4b01-8b0a-41a6998798c1_original.png"
+      },
+      "sad": {
+        "media_id": "6b21defd438f42127fcf9deb",
+        "url": "https://media.kagesekai.ai/uploads/images/c3c01b26-bf4d-4779-803f-86b465bfda95_original.png"
+      },
+      "smile": {
+        "media_id": "6b21defd438f42127fcf9e78",
+        "url": "https://media.kagesekai.ai/uploads/images/f8b331a2-e15a-40c3-954a-b225a52e3f96_original.png"
+      },
+      "tense": {
+        "media_id": "6b21defd438f42127fcf9f39",
+        "url": "https://media.kagesekai.ai/uploads/images/69853066-3402-40ff-93de-337c87850f24_original.png"
+      },
+      "surprised": {
+        "media_id": "6b21defd438f42127fcf9f6d",
+        "url": "https://media.kagesekai.ai/uploads/images/1a4b86b0-6a01-4102-b791-0effc89943a2_original.png"
+      },
+      "embarrassed": {
+        "media_id": "6b21defd438f42127fcf9fcd",
+        "url": "https://media.kagesekai.ai/uploads/images/7599ce83-4c02-4e68-b87c-6bbc64647cdf_original.png"
+      },
+      "suspicious": {
+        "media_id": "6b21defd438f42127fcfa007",
+        "url": "https://media.kagesekai.ai/uploads/images/af24470b-f5c8-4094-9fb5-99ec7285502c_original.png"
+      },
+      "tired": {
+        "media_id": "6b21defd438f42127fcfa040",
+        "url": "https://media.kagesekai.ai/uploads/images/5e475322-6fd5-42b0-981e-e52bdfb265c0_original.png"
+      },
+      "thinking": {
+        "media_id": "6b21defd438f42127fcfa06a",
+        "url": "https://media.kagesekai.ai/uploads/images/8b5df676-03f7-45e1-a12c-64409cbe5436_original.png"
+      }
+    },
+    "Isolda Shi": {
+      "neutral": {
+        "media_id": "6b231e665c0b36b7e263ce3c",
+        "url": "https://media.kagesekai.ai/uploads/images/2371b312-26ac-4a5b-8c21-283db16c7e9c_original.png"
+      },
+      "smile": {
+        "media_id": "6b231e815c0b36b7e263e612",
+        "url": "https://media.kagesekai.ai/uploads/images/eeb96c32-723f-4983-9d83-02f079738b81_original.png"
+      },
+      "sad": {
+        "media_id": "6b231e815c0b36b7e263e6a5",
+        "url": "https://media.kagesekai.ai/uploads/images/c6f74b7d-03d0-410a-b3c1-d47fd3685fea_original.png"
+      },
+      "tense": {
+        "media_id": "6b231e815c0b36b7e263e73b",
+        "url": "https://media.kagesekai.ai/uploads/images/3a0137ad-1aa9-4bd0-97d7-2f6e699a08e0_original.png"
+      },
+      "smug": {
+        "media_id": "6b231e815c0b36b7e263e7bf",
+        "url": "https://media.kagesekai.ai/uploads/images/3f2a2dd5-905e-47d5-8a70-ad8405e591ba_original.png"
+      },
+      "teasing": {
+        "media_id": "6b231e815c0b36b7e263e833",
+        "url": "https://media.kagesekai.ai/uploads/images/28657d6c-4791-4b53-ad43-e4270789edcb_original.png"
+      },
+      "embarrassed": {
+        "media_id": "6b231e825c0b36b7e263ec1e",
+        "url": "https://media.kagesekai.ai/uploads/images/13e625fc-26c9-41ed-9e59-3cfc5fb6ea51_original.png"
+      },
+      "angry": {
+        "media_id": "6b231e825c0b36b7e263ec6c",
+        "url": "https://media.kagesekai.ai/uploads/images/66561015-e260-41ba-b4c9-39d744faebd4_original.png"
+      },
+      "suspicious": {
+        "media_id": "6b231e845c0b36b7e263ecad",
+        "url": "https://media.kagesekai.ai/uploads/images/ec7ed50e-456c-4609-9682-f42f52c8a04f_original.png"
+      },
+      "surprised": {
+        "media_id": "6b231e845c0b36b7e263ece4",
+        "url": "https://media.kagesekai.ai/uploads/images/6373f148-c97b-4e34-ac7c-7ce43ebbe49b_original.png"
+      }
+    },
+    "Shi Lian": {
+      "neutral": {
+        "media_id": "6b2320208161ab5cb35a7eef",
+        "url": "https://media.kagesekai.ai/uploads/images/cb952258-47a6-47a0-b434-f48910bb855d_original.png"
+      },
+      "angry": {
+        "media_id": "6b23203e8161ab5cb35a8c89",
+        "url": "https://media.kagesekai.ai/uploads/images/86e75636-2b55-4beb-b663-fee67b4cab6d_original.png"
+      },
+      "sad": {
+        "media_id": "6b23203e8161ab5cb35a8cf7",
+        "url": "https://media.kagesekai.ai/uploads/images/ef37d766-43ad-427c-a289-80de41d1992a_original.png"
+      },
+      "thinking": {
+        "media_id": "6b23203e8161ab5cb35a8d7c",
+        "url": "https://media.kagesekai.ai/uploads/images/7d9a31ef-78a3-403d-aa76-afa0d578b9bf_original.png"
+      },
+      "surprised": {
+        "media_id": "6b23203e8161ab5cb35a8dfd",
+        "url": "https://media.kagesekai.ai/uploads/images/d6999058-ddcd-457b-b307-39e614a0fdda_original.png"
+      },
+      "embarrassed": {
+        "media_id": "6b23203e8161ab5cb35a8e6a",
+        "url": "https://media.kagesekai.ai/uploads/images/2ee8d9d4-e958-4f99-935f-627c15df9f30_original.png"
+      },
+      "smile": {
+        "media_id": "6b23203e8161ab5cb35a8eca",
+        "url": "https://media.kagesekai.ai/uploads/images/65c72125-97eb-49bb-aa55-65b190c2df0c_original.png"
+      },
+      "laughing": {
+        "media_id": "6b23203e8161ab5cb35a8f17",
+        "url": "https://media.kagesekai.ai/uploads/images/d88a4a56-92c2-4f73-b0bb-244572e2d7aa_original.png"
+      },
+      "flustered": {
+        "media_id": "6b23203e8161ab5cb35a8f53",
+        "url": "https://media.kagesekai.ai/uploads/images/daf5af22-6dec-408f-85be-e324e91e213a_original.png"
+      },
+      "crying": {
+        "media_id": "6b23203e8161ab5cb35a8f7d",
+        "url": "https://media.kagesekai.ai/uploads/images/a1d5d16a-e4ef-44f8-82d9-1298cb8ddc07_original.png"
+      }
+    },
+    "Ruri": {
+      "neutral": {
+        "media_id": "6b2331ee1423a0c503bbb6ae",
+        "url": "https://media.kagesekai.ai/uploads/images/cb4d9e8c-70e5-44e4-9267-82bc583e10af_original.png"
+      },
+      "sad": {
+        "media_id": "6b23320b1423a0c503bbda5e",
+        "url": "https://media.kagesekai.ai/uploads/images/17e56e11-b2bc-4aac-9211-b8a2828f3581_original.png"
+      },
+      "suspicious": {
+        "media_id": "6b23320b1423a0c503bbdadc",
+        "url": "https://media.kagesekai.ai/uploads/images/48f6a75e-2dc1-4420-bb3a-4af1d9ed2f1e_original.png"
+      },
+      "determined": {
+        "media_id": "6b23320b1423a0c503bbdb68",
+        "url": "https://media.kagesekai.ai/uploads/images/dab5f8e9-cc57-432f-8208-9fddf4a1db64_original.png"
+      },
+      "happy": {
+        "media_id": "6b23320b1423a0c503bbdbe4",
+        "url": "https://media.kagesekai.ai/uploads/images/f8ea5179-3b45-48ee-bac8-dd03c3fb5e5b_original.png"
+      },
+      "embarrassed": {
+        "media_id": "6b23320c1423a0c503bbdc99",
+        "url": "https://media.kagesekai.ai/uploads/images/e3fab6bf-e710-4ec3-b9ba-b7466aa1b3dd_original.png"
+      },
+      "angry": {
+        "media_id": "6b23320c1423a0c503bbdd73",
+        "url": "https://media.kagesekai.ai/uploads/images/b503ebc2-e45e-45d0-af73-8e90f7fba7c5_original.png"
+      },
+      "afraid": {
+        "media_id": "6b23320c1423a0c503bbddd3",
+        "url": "https://media.kagesekai.ai/uploads/images/28dea634-80fb-4dc1-9568-08a61956e377_original.png"
+      },
+      "smug": {
+        "media_id": "6b23320c1423a0c503bbde0e",
+        "url": "https://media.kagesekai.ai/uploads/images/14d02652-988c-4e90-82ba-1ed4cefeb36b_original.png"
+      },
+      "surprised": {
+        "media_id": "6b23320c1423a0c503bbde36",
+        "url": "https://media.kagesekai.ai/uploads/images/f444aef1-95ee-4eea-b026-3e26d611a2c3_original.png"
+      }
+    },
+    "Shi Varian": {
+      "neutral": {
+        "media_id": "6b23e83eaf73404e4c70a05e",
+        "url": "https://media.kagesekai.ai/uploads/images/280b8d68-ef04-4efa-be6f-c39329e1a425_original.png"
+      },
+      "smile": {
+        "media_id": "6b23e85daf73404e4c70b7f6",
+        "url": "https://media.kagesekai.ai/uploads/images/9a7c69d9-0f84-46b6-9608-e7d9f7b60ef4_original.png"
+      },
+      "tense": {
+        "media_id": "6b23e85daf73404e4c70b886",
+        "url": "https://media.kagesekai.ai/uploads/images/d263af06-0d08-4d79-98f9-3791c4aab556_original.png"
+      },
+      "angry": {
+        "media_id": "6b23e85daf73404e4c70b916",
+        "url": "https://media.kagesekai.ai/uploads/images/a839a266-0054-4a86-8fd5-478c3048e861_original.png"
+      },
+      "thinking": {
+        "media_id": "6b23e85daf73404e4c70b999",
+        "url": "https://media.kagesekai.ai/uploads/images/55150126-da50-4e6f-81a9-5c48393f9aa2_original.png"
+      },
+      "smug": {
+        "media_id": "6b23e85daf73404e4c70ba03",
+        "url": "https://media.kagesekai.ai/uploads/images/afd5914a-c72f-4c03-a801-38ded3f6dea3_original.png"
+      },
+      "determined": {
+        "media_id": "6b23e85daf73404e4c70ba64",
+        "url": "https://media.kagesekai.ai/uploads/images/f7dc82a7-8e7f-48d0-a674-d6c10972752d_original.png"
+      },
+      "tired": {
+        "media_id": "6b23e85eaf73404e4c70baaf",
+        "url": "https://media.kagesekai.ai/uploads/images/bf498644-ea4a-4a46-ab06-33db70d2049c_original.png"
+      },
+      "sad": {
+        "media_id": "6b23e85eaf73404e4c70bae7",
+        "url": "https://media.kagesekai.ai/uploads/images/2010f491-8055-4c6c-b8ca-b0d4d05513c2_original.png"
+      },
+      "surprised": {
+        "media_id": "6b23e85eaf73404e4c70bb10",
+        "url": "https://media.kagesekai.ai/uploads/images/451d2787-b8c8-4182-93d9-e90527bfb41a_original.png"
+      }
+    },
+    "Violeta": {
+      "neutral": {
+        "media_id": "6b288d8c8d642a5ae7e744c8",
+        "url": "https://media.kagesekai.ai/uploads/images/a06b9d8a-57b7-4358-a020-187d7007ec60_original.png"
+      },
+      "smug": {
+        "media_id": "6b288dad8d642a5ae7e75d73",
+        "url": "https://media.kagesekai.ai/uploads/images/63bef024-a2dc-4ad5-a022-656829f5e3e0_original.png"
+      },
+      "laughing": {
+        "media_id": "6b288dc48d642a5ae7e7662f",
+        "url": "https://media.kagesekai.ai/uploads/images/304aa448-5e56-4db4-ac1b-4856b83a86d5_original.png"
+      },
+      "suspicious": {
+        "media_id": "6b288dda8d642a5ae7e775c0",
+        "url": "https://media.kagesekai.ai/uploads/images/c82d65b8-d7cd-44d3-96d0-9c41d3ade52f_original.png"
+      },
+      "surprised": {
+        "media_id": "6b288e028d642a5ae7e78b4e",
+        "url": "https://media.kagesekai.ai/uploads/images/40dc891c-abc7-4bc8-9c90-adc6b0222cc4_original.png"
+      },
+      "angry": {
+        "media_id": "6b288e1d8d642a5ae7e79997",
+        "url": "https://media.kagesekai.ai/uploads/images/019dff5c-78d3-491a-8677-c502168a6e4e_original.png"
+      },
+      "embarrassed": {
+        "media_id": "6b288e588d642a5ae7e7bd29",
+        "url": "https://media.kagesekai.ai/uploads/images/d1114c06-134d-4902-a701-a454e0f21377_original.png"
+      },
+      "thinking": {
+        "media_id": "6b288e838d642a5ae7e7d1d8",
+        "url": "https://media.kagesekai.ai/uploads/images/97df3f7e-9a33-4a32-ac6d-7d5f7d2a0ccc_original.png"
+      },
+      "determined": {
+        "media_id": "6b288e9c8d642a5ae7e7e372",
+        "url": "https://media.kagesekai.ai/uploads/images/70ee28c4-b2d7-4d0c-84be-f131be9b3fc1_original.png"
+      }
+    },
+    "Camélia": {
+      "neutral": {
+        "media_id": "6b289717fe684ad6bf3b74ee",
+        "url": "https://media.kagesekai.ai/uploads/images/453516e2-d168-4517-84d8-61fd817fff13_original.png"
+      },
+      "angry": {
+        "media_id": "6b289737fe684ad6bf3b8175",
+        "url": "https://media.kagesekai.ai/uploads/images/669316e6-d17a-47aa-95cf-f1aacce9b186_original.png"
+      },
+      "thinking": {
+        "media_id": "6b289737fe684ad6bf3b821e",
+        "url": "https://media.kagesekai.ai/uploads/images/0ad0d07e-d4f8-420b-8877-a9c1447bd6b1_original.png"
+      },
+      "smug": {
+        "media_id": "6b289737fe684ad6bf3b82ac",
+        "url": "https://media.kagesekai.ai/uploads/images/dda11ea4-9fbf-461a-ad30-5e0d6066dac0_original.png"
+      },
+      "surprised": {
+        "media_id": "6b289737fe684ad6bf3b832a",
+        "url": "https://media.kagesekai.ai/uploads/images/ddba0955-0a6a-461e-ac7d-d183756c0625_original.png"
+      },
+      "determined": {
+        "media_id": "6b289737fe684ad6bf3b839f",
+        "url": "https://media.kagesekai.ai/uploads/images/2ae200ee-03a8-4901-9151-78bb01c6c2b1_original.png"
+      },
+      "tired": {
+        "media_id": "6b289738fe684ad6bf3b84b0",
+        "url": "https://media.kagesekai.ai/uploads/images/3ead31ca-675e-4bff-8aa3-b0e18635a4f6_original.png"
+      },
+      "sad": {
+        "media_id": "6b289738fe684ad6bf3b84fa",
+        "url": "https://media.kagesekai.ai/uploads/images/15f2908a-d6f9-4a28-aef3-ec63ad898762_original.png"
+      },
+      "embarrassed": {
+        "media_id": "6b289738fe684ad6bf3b8536",
+        "url": "https://media.kagesekai.ai/uploads/images/b8fa7cb9-caa5-4e09-9bb8-e14661cb5072_original.png"
+      },
+      "happy": {
+        "media_id": "6b289738fe684ad6bf3b8562",
+        "url": "https://media.kagesekai.ai/uploads/images/1a33ea77-eaa6-4c3c-8918-d2ad1f2cf6a4_original.png"
+      }
+    },
+    "Íris": {
+      "neutral": {
+        "media_id": "6b28a93e99df900d11aab369",
+        "url": "https://media.kagesekai.ai/uploads/images/4e85c0a5-b7ff-4d17-89aa-a3ea31915d0f_original.png"
+      },
+      "confused": {
+        "media_id": "6b28a95a99df900d11aac4d8",
+        "url": "https://media.kagesekai.ai/uploads/images/bd1f196c-86ab-4e3c-bb64-d23b2460bc87_original.png"
+      },
+      "surprised": {
+        "media_id": "6b28a95a99df900d11aac569",
+        "url": "https://media.kagesekai.ai/uploads/images/e05dcc28-c9f3-44e0-9859-9067fb2dc8db_original.png"
+      },
+      "tired": {
+        "media_id": "6b28a95a99df900d11aac5e8",
+        "url": "https://media.kagesekai.ai/uploads/images/6d77260b-9016-46bf-af34-f27612ae8665_original.png"
+      },
+      "afraid": {
+        "media_id": "6b28a95a99df900d11aac674",
+        "url": "https://media.kagesekai.ai/uploads/images/e356e80f-f205-42bb-a0af-0bd591ed7ec2_original.png"
+      },
+      "smile": {
+        "media_id": "6b28a95a99df900d11aac6e6",
+        "url": "https://media.kagesekai.ai/uploads/images/b42b67e0-e8c0-47b4-a3cb-5b141d01d553_original.png"
+      },
+      "crying": {
+        "media_id": "6b28a95a99df900d11aac747",
+        "url": "https://media.kagesekai.ai/uploads/images/c57b62f2-5aa8-47b4-bac7-9f4f52c68f06_original.png"
+      },
+      "sad": {
+        "media_id": "6b28a95a99df900d11aac792",
+        "url": "https://media.kagesekai.ai/uploads/images/1833eae9-32e2-4dbd-88cd-85d776f0bf53_original.png"
+      },
+      "embarrassed": {
+        "media_id": "6b28a95a99df900d11aac7c9",
+        "url": "https://media.kagesekai.ai/uploads/images/b28a6b9c-8452-4a22-bcac-cc0fe1ba76ef_original.png"
+      },
+      "determined": {
+        "media_id": "6b28a95a99df900d11aac7f2",
+        "url": "https://media.kagesekai.ai/uploads/images/36b30160-92d8-42bf-868e-f8963be3dbe3_original.png"
+      }
+    },
+    "Dália": {
+      "neutral": {
+        "media_id": "6b2926c2eed42aa278c9a898",
+        "url": "https://media.kagesekai.ai/uploads/images/6d0a01ff-f07e-445e-9f72-e9abf099d1b5_original.png"
+      },
+      "tired": {
+        "media_id": "6b2926dfeed42aa278c9b8a8",
+        "url": "https://media.kagesekai.ai/uploads/images/e6fb1cef-31a0-42ed-8abc-e152161e0a8c_original.png"
+      },
+      "smile": {
+        "media_id": "6b2926e0eed42aa278c9b925",
+        "url": "https://media.kagesekai.ai/uploads/images/3782a86f-acdb-4a7b-8979-f1abb017ed32_original.png"
+      },
+      "determined": {
+        "media_id": "6b2926e0eed42aa278c9b990",
+        "url": "https://media.kagesekai.ai/uploads/images/16b8ef2e-11db-4136-b521-c5f294d86f05_original.png"
+      },
+      "surprised": {
+        "media_id": "6b2926e0eed42aa278c9ba0c",
+        "url": "https://media.kagesekai.ai/uploads/images/5e49927e-851b-4f48-8042-3104a989f5d6_original.png"
+      },
+      "flustered": {
+        "media_id": "6b2926e0eed42aa278c9ba58",
+        "url": "https://media.kagesekai.ai/uploads/images/a4557c38-4c00-4ea2-9112-3d507ac609c0_original.png"
+      },
+      "embarrassed": {
+        "media_id": "6b2926e0eed42aa278c9bab2",
+        "url": "https://media.kagesekai.ai/uploads/images/c95f3d80-9767-445c-9954-bade238bd042_original.png"
+      },
+      "sad": {
+        "media_id": "6b2926e0eed42aa278c9bafd",
+        "url": "https://media.kagesekai.ai/uploads/images/3ad178bf-df65-49ad-bb85-933f97f40f91_original.png"
+      },
+      "thinking": {
+        "media_id": "6b2926e0eed42aa278c9bb36",
+        "url": "https://media.kagesekai.ai/uploads/images/5417cb41-7eb2-4b34-8006-0a4737c5ce2d_original.png"
+      },
+      "angry": {
+        "media_id": "6b2926e0eed42aa278c9bc71",
+        "url": "https://media.kagesekai.ai/uploads/images/e9652c16-d985-4792-9939-2e1ac7fd9c50_original.png"
+      }
+    },
+    "Peônia": {
+      "neutral": {
+        "media_id": "6b299d9ca65c0792f931668d",
+        "url": "https://media.kagesekai.ai/uploads/images/ab3fadd3-9848-4a73-b909-28e5535d870d_original.png"
+      },
+      "embarrassed": {
+        "media_id": "6b299db4a65c0792f9317b3f",
+        "url": "https://media.kagesekai.ai/uploads/images/9b3473f2-baee-4b4b-86c5-154cfa6ba1a1_original.png"
+      },
+      "determined": {
+        "media_id": "6b299db4a65c0792f9317bbe",
+        "url": "https://media.kagesekai.ai/uploads/images/8ce164e4-4de0-4cd9-b92b-8a999aa2e2e1_original.png"
+      },
+      "smug": {
+        "media_id": "6b299db4a65c0792f9317c49",
+        "url": "https://media.kagesekai.ai/uploads/images/0bf72c0f-6f0b-482e-9c1c-68641d289bf3_original.png"
+      },
+      "laughing": {
+        "media_id": "6b299db4a65c0792f9317cca",
+        "url": "https://media.kagesekai.ai/uploads/images/5bf105f4-c262-41f7-b514-13b1869e648d_original.png"
+      },
+      "crying": {
+        "media_id": "6b299db4a65c0792f9317d36",
+        "url": "https://media.kagesekai.ai/uploads/images/ed2edd53-8da2-4e5c-a1b1-ad37ddac3ec1_original.png"
+      },
+      "happy": {
+        "media_id": "6b299db4a65c0792f9317d90",
+        "url": "https://media.kagesekai.ai/uploads/images/cbcb1f17-9660-4520-b855-ab9a4be20bc7_original.png"
+      },
+      "surprised": {
+        "media_id": "6b299db4a65c0792f9317dc9",
+        "url": "https://media.kagesekai.ai/uploads/images/bb5683e5-f538-4966-9a0a-5707d3667ff5_original.png"
+      },
+      "confused": {
+        "media_id": "6b299db4a65c0792f9317e02",
+        "url": "https://media.kagesekai.ai/uploads/images/de231f20-d35c-4397-9499-370fb66c25a4_original.png"
+      },
+      "sad": {
+        "media_id": "6b299db4a65c0792f9317e29",
+        "url": "https://media.kagesekai.ai/uploads/images/6f012470-7a58-4b1c-b6cb-6961beb70666_original.png"
+      }
+    }
+  }
+}

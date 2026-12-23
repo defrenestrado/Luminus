@@ -30,6 +30,7 @@ COMFY_PROBE_TTL = float(os.environ.get("LUMINUS_COMFY_PROBE_TTL", "20"))
 COMFY_AUTOSTART = os.environ.get("LUMINUS_COMFY_AUTOSTART", "0") == "1"
 COMFY_FREE_AFTER = os.environ.get("LUMINUS_COMFY_FREE_AFTER", "1") != "0"
 COMFY_ATTEMPTS = max(1, int(os.environ.get("LUMINUS_COMFY_ATTEMPTS", "2")))
+COMFY_WAIT = float(os.environ.get("LUMINUS_COMFY_WAIT", "60"))
 OLLAMA_URL = (os.environ.get("OLLAMA_URL") or "http://127.0.0.1:11434").rstrip("/")
 UTILITY_URL = os.environ.get("LUMINUS_UTILITY_URL", "http://127.0.0.1:11435").rstrip("/")
 GPU_LOCK = asyncio.Lock()
@@ -197,6 +198,17 @@ def status() -> dict:
         "anime_upscaler": ANIME_UPSCALER,
         "photo_upscaler": PHOTO_UPSCALER,
         "comfy_gpu": COMFY_GPU,
+        "video": {
+            "checkpoint": _env(
+                "LUMINUS_VIDEO_CHECKPOINT",
+                "ltxv-2b-0.9.8-distilled-fp8.safetensors",
+            ),
+            "width": int(_env("LUMINUS_VIDEO_WIDTH", "768")),
+            "height": int(_env("LUMINUS_VIDEO_HEIGHT", "512")),
+            "seconds": float(_env("LUMINUS_VIDEO_SECONDS", "5")),
+            "fps": int(_env("LUMINUS_VIDEO_FPS", "24")),
+            "steps": int(_env("LUMINUS_VIDEO_STEPS", "8")),
+        },
         "workers": [
             {
                 "url": worker.url,
@@ -522,9 +534,9 @@ async def _deepseek_free_prompt(
         "style_hint": _free_style(body),
         "adult": adult,
         "photoreal": photoreal,
-        "face_detail": face_detail,
-        "hand_detail": hand_detail,
-        "upscale": upscale,
+        "face_detail": bool(body.get("face_detail", False)),
+        "hand_detail": bool(body.get("hand_detail", False)),
+        "upscale": body.get("upscale", 1.0),
     }
     if photoreal:
         system = prompts.FREE_IMAGE_PHOTOREAL_SYSTEM
@@ -881,6 +893,18 @@ async def _comfy_wait_down(url: str = COMFY_URL, timeout: float = 25.0) -> bool:
     return False
 
 
+def _unload_tts_for_art() -> None:
+    """Libera a VRAM do XTTS antes de renderizar imagens/videos no ComfyUI."""
+    if _env("LUMINUS_UNLOAD_TTS_FOR_ART", "1") != "1":
+        return
+    try:
+        import tts
+
+        tts.unload_xtts()
+    except Exception as exc:  # noqa: BLE001
+        print(f"[art] falha ao liberar TTS: {exc}")
+
+
 async def _comfy_free(url: str) -> None:
     """Libera VRAM do worker sem parar o processo (ComfyUI /free)."""
     try:
@@ -894,13 +918,17 @@ async def _comfy_free(url: str) -> None:
 
 
 async def _ollama_busy() -> bool:
-    """True se o Narrador (Ollama principal) estiver com modelo carregado."""
+    """True se o Narrador (Ollama principal) estiver com modelo carregado.
+
+    Se o Ollama estiver desligado (ex.: DeepSeek forçado), a GPU está livre
+    para os workers de imagem; por isso falha de conexão conta como ocioso.
+    """
     try:
         async with httpx.AsyncClient(timeout=2.0) as client:
             response = await client.get(f"{OLLAMA_URL}/api/ps")
             return bool(response.json().get("models"))
     except Exception:
-        return True
+        return False
 
 
 async def _probe_worker(worker: ComfyWorker) -> int | None:
@@ -1480,6 +1508,7 @@ async def _render_primary(
 ) -> bytes:
     """Caminho da GPU2: descarrega a utilitaria, sobe/para o ComfyUI sozinho."""
     async with GPU_LOCK:
+        _unload_tts_for_art()
         loaded = await _utility_models()
         try:
             await _unload_utility(loaded)
@@ -1498,7 +1527,7 @@ async def _render_primary(
                         "27B antes de gerar imagens.",
                     )
                 await _comfy_service("start", COMFY_SERVICE)
-                if not await _comfy_wait_up(COMFY_URL, 60):
+                if not await _comfy_wait_up(COMFY_URL, COMFY_WAIT):
                     raise ArtError(
                         502, f"O ComfyUI não iniciou na GPU {COMFY_GPU}."
                     )
@@ -1517,6 +1546,7 @@ async def _render_worker(worker: ComfyWorker, prompt: str, seed: int,
                          width: int, height: int, **kwargs) -> bytes:
     async with worker.lock:
         try:
+            _unload_tts_for_art()
             return await _comfy_generate(
                 worker.url, prompt, seed, width, height, **kwargs
             )
@@ -1574,8 +1604,16 @@ async def _render_comfy(
             print(f"[art] {worker.label} falhou: {exc}")
         finally:
             worker.busy = False
-    if last_error is not None and _WORKERS and _WORKERS[0].url in tried:
+    if last_error is not None and (
+        not _WORKERS or _WORKERS[0].url in tried
+    ):
         raise last_error
+    if not COMFY_URL:
+        raise ArtError(
+            503,
+            "Nenhum worker de imagem disponível no momento. "
+            "Verifique o serviço luminus-comfy-gpu0.",
+        )
     return await _render_primary(
         prompt, seed, width, height, reload_models, **options
     )
@@ -1784,11 +1822,779 @@ async def generate_free(
     }
 
 
+def _local_video_prompt(body: dict) -> str:
+    parts = [
+        "cinematic 16:9 animated shot from a visual novel, painterly key art",
+        f"world: {_short(body.get('world'), 120)}" if body.get("world") else "",
+        f"setting: {_short(body.get('setting'), 420)}" if body.get("setting") else "",
+        f"context: {_short(body.get('context'), 320)}" if body.get("context") else "",
+        f"subject: {_short(body.get('name'), 80)}" if body.get("name") else "",
+        _style(body),
+        "subtle continuous motion: drifting mist, flickering warm lanterns, "
+        "wind in cloth, embers, slow camera push-in, smooth animation, "
+        "no text, no logo, no watermark, no border",
+    ]
+    return ", ".join(p for p in parts if p)
+
+
+async def _deepseek_video_prompt(body: dict) -> str:
+    key = _env("DEEPSEEK_API_KEY")
+    if not key:
+        raise RuntimeError("DEEPSEEK_API_KEY ausente")
+    base = _env("DEEPSEEK_BASE_URL", "https://api.deepseek.com").rstrip("/")
+    payload = {
+        "name": body.get("name") or "",
+        "world": body.get("world") or "",
+        "world_description": _short(body.get("world_description"), 700),
+        "setting": _short(body.get("setting"), 900),
+        "context": _short(body.get("context"), 900),
+        "style": body.get("style") or "anime",
+        "style_hint": _style(body),
+    }
+    request = {
+        "model": _env("DEEPSEEK_MODEL", "deepseek-flash"),
+        "messages": [
+            {"role": "system", "content": prompts.VIDEO_DIRECTOR_SYSTEM},
+            {
+                "role": "user",
+                "content": "Dados da cena (JSON):\n"
+                + json.dumps(payload, ensure_ascii=False),
+            },
+        ],
+        "thinking": {"type": "disabled"},
+        "temperature": 0.85,
+        "max_tokens": 300,
+        "stream": False,
+    }
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        response = await client.post(
+            f"{base}/chat/completions",
+            headers={
+                "Authorization": f"Bearer {key}",
+                "Content-Type": "application/json",
+            },
+            json=request,
+        )
+    if response.status_code >= 300:
+        detail = response.text[:400].replace("\n", " ")
+        raise RuntimeError(f"DeepSeek HTTP {response.status_code}: {detail}")
+    data = response.json()
+    try:
+        content = data["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError("DeepSeek retornou uma resposta inesperada") from exc
+    prompt = _clean_prompt(content)
+    if len(prompt) < 20:
+        raise RuntimeError("DeepSeek retornou um prompt vazio")
+    return prompt
+
+
+async def _build_video_prompt(body: dict) -> tuple[str, str, str]:
+    fallback = _local_video_prompt(body)
+    if deepseek_configured():
+        try:
+            return await _deepseek_video_prompt(body), "deepseek", ""
+        except Exception as exc:  # noqa: BLE001
+            print("[art] deepseek video falhou:", exc)
+    return fallback, "local", ""
+
+
+def _local_keyframe_prompt(body: dict) -> str:
+    parts = [
+        "masterpiece, best quality, amazing quality, very aesthetic, absurdres",
+        "1girl, solo",
+        f"character: {_short(body.get('name'), 80)}" if body.get("name") else "",
+        _short(body.get("appearance"), 260) if body.get("appearance") else "",
+        f"setting: {_short(body.get('setting'), 360)}" if body.get("setting") else "",
+        f"world: {_short(body.get('world'), 100)}" if body.get("world") else "",
+        "detailed anime illustration, visual novel CG, warm cinematic lighting, "
+        "rich colors, detailed background, soft shading, depth of field, "
+        "no text, no watermark, no border",
+    ]
+    return ", ".join(p for p in parts if p)
+
+
+async def _deepseek_keyframe_prompt(body: dict) -> str:
+    key = _env("DEEPSEEK_API_KEY")
+    if not key:
+        raise RuntimeError("DEEPSEEK_API_KEY ausente")
+    base = _env("DEEPSEEK_BASE_URL", "https://api.deepseek.com").rstrip("/")
+    payload = {
+        "name": body.get("name") or "",
+        "appearance": _short(body.get("appearance"), 700),
+        "world": body.get("world") or "",
+        "world_description": _short(body.get("world_description"), 500),
+        "setting": _short(body.get("setting"), 800),
+        "context": _short(body.get("context"), 700),
+        "style": body.get("style") or "anime",
+    }
+    request = {
+        "model": _env("DEEPSEEK_MODEL", "deepseek-flash"),
+        "messages": [
+            {"role": "system", "content": prompts.KEYFRAME_DIRECTOR_SYSTEM},
+            {
+                "role": "user",
+                "content": "Dados da cena (JSON):\n"
+                + json.dumps(payload, ensure_ascii=False),
+            },
+        ],
+        "thinking": {"type": "disabled"},
+        "temperature": 0.85,
+        "max_tokens": 260,
+        "stream": False,
+    }
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        response = await client.post(
+            f"{base}/chat/completions",
+            headers={
+                "Authorization": f"Bearer {key}",
+                "Content-Type": "application/json",
+            },
+            json=request,
+        )
+    if response.status_code >= 300:
+        detail = response.text[:400].replace("\n", " ")
+        raise RuntimeError(f"DeepSeek HTTP {response.status_code}: {detail}")
+    data = response.json()
+    try:
+        content = data["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError("DeepSeek retornou uma resposta inesperada") from exc
+    prompt = _clean_prompt(content)
+    if len(prompt) < 20:
+        raise RuntimeError("DeepSeek retornou um prompt vazio")
+    return prompt
+
+
+async def _build_keyframe_prompt(body: dict) -> tuple[str, str, str]:
+    fallback = _local_keyframe_prompt(body)
+    if deepseek_configured():
+        try:
+            return await _deepseek_keyframe_prompt(body), "deepseek", ""
+        except Exception as exc:  # noqa: BLE001
+            print("[art] deepseek keyframe falhou:", exc)
+    return fallback, "local", ""
+
+
+def _video_workflow(
+    prompt: str,
+    negative: str,
+    seed: int,
+    width: int,
+    height: int,
+    length: int,
+    fps: int,
+    steps: int,
+    cfg: float,
+    crf: float,
+) -> dict:
+    checkpoint = _env(
+        "LUMINUS_VIDEO_CHECKPOINT", "ltxv-2b-0.9.8-distilled-fp8.safetensors"
+    )
+    clip_name = _env(
+        "LUMINUS_VIDEO_CLIP", "t5-v1_1-xxl-encoder-Q5_K_M.gguf"
+    )
+    clip_node = _env("LUMINUS_VIDEO_CLIP_NODE", "CLIPLoaderGGUF")
+    if clip_node == "CLIPLoader":
+        load_clip = {
+            "class_type": "CLIPLoader",
+            "inputs": {"clip_name": clip_name, "type": "ltxv"},
+        }
+    else:
+        load_clip = {
+            "class_type": "CLIPLoaderGGUF",
+            "inputs": {"clip_name": clip_name, "type": "ltxv"},
+        }
+    return {
+        "1": {
+            "class_type": "CheckpointLoaderSimple",
+            "inputs": {"ckpt_name": checkpoint},
+        },
+        "2": load_clip,
+        "3": {
+            "class_type": "CLIPTextEncode",
+            "inputs": {"text": prompt, "clip": ["2", 0]},
+        },
+        "4": {
+            "class_type": "CLIPTextEncode",
+            "inputs": {"text": negative, "clip": ["2", 0]},
+        },
+        "5": {
+            "class_type": "LTXVConditioning",
+            "inputs": {
+                "positive": ["3", 0],
+                "negative": ["4", 0],
+                "frame_rate": float(fps),
+            },
+        },
+        "6": {
+            "class_type": "EmptyLTXVLatentVideo",
+            "inputs": {
+                "width": int(width),
+                "height": int(height),
+                "length": int(length),
+                "batch_size": 1,
+            },
+        },
+        "7": {
+            "class_type": "LTXVScheduler",
+            "inputs": {
+                "steps": int(steps),
+                "max_shift": float(_env("LUMINUS_VIDEO_MAX_SHIFT", "2.05")),
+                "base_shift": float(_env("LUMINUS_VIDEO_BASE_SHIFT", "0.95")),
+                "stretch": True,
+                "terminal": float(_env("LUMINUS_VIDEO_TERMINAL", "0.1")),
+                "latent": ["6", 0],
+            },
+        },
+        "8": {
+            "class_type": "KSamplerSelect",
+            "inputs": {
+                "sampler_name": _env("LUMINUS_VIDEO_SAMPLER", "euler"),
+            },
+        },
+        "9": {
+            "class_type": "SamplerCustom",
+            "inputs": {
+                "model": ["1", 0],
+                "add_noise": True,
+                "noise_seed": int(seed),
+                "cfg": float(cfg),
+                "positive": ["5", 0],
+                "negative": ["5", 1],
+                "sampler": ["8", 0],
+                "sigmas": ["7", 0],
+                "latent_image": ["6", 0],
+            },
+        },
+        "10": {
+            "class_type": "VAEDecode",
+            "inputs": {"samples": ["9", 0], "vae": ["1", 2]},
+        },
+        "11": {
+            "class_type": "SaveWEBM",
+            "inputs": {
+                "images": ["10", 0],
+                "filename_prefix": "luminus_video",
+                "codec": _env("LUMINUS_VIDEO_CODEC", "vp9"),
+                "fps": float(fps),
+                "crf": float(crf),
+            },
+        },
+    }
+
+
+async def _comfy_video_job(url: str, workflow: dict) -> bytes:
+    timeout = float(_env("LUMINUS_VIDEO_TIMEOUT", "1800"))
+    async with httpx.AsyncClient(timeout=120.0) as client:
+        response = await client.post(
+            f"{url}/prompt", json={"prompt": workflow}
+        )
+        if response.status_code >= 300:
+            raise ArtError(
+                502, f"ComfyUI recusou o video: {response.text[:400]}"
+            )
+        prompt_id = response.json().get("prompt_id")
+        if not prompt_id:
+            raise ArtError(502, "ComfyUI não retornou prompt_id para o vídeo.")
+        started = time.monotonic()
+        while time.monotonic() - started < timeout:
+            history = (await client.get(f"{url}/history/{prompt_id}")).json()
+            item = history.get(prompt_id)
+            if item:
+                status = item.get("status") or {}
+                if status.get("status_str") == "error":
+                    detail = ""
+                    for msg in status.get("messages") or []:
+                        if isinstance(msg, (list, tuple)) and len(msg) > 1:
+                            detail += f" {str(msg[1])[:240]}"
+                    raise ArtError(
+                        502,
+                        "ComfyUI reportou erro na geração do vídeo."
+                        + detail[:400],
+                    )
+                candidate = None
+                for out in (item.get("outputs") or {}).values():
+                    for key in ("images", "videos", "video", "gifs"):
+                        arr = out.get(key) or []
+                        if isinstance(arr, list):
+                            for entry in arr:
+                                if (
+                                    isinstance(entry, dict)
+                                    and entry.get("filename")
+                                ):
+                                    candidate = entry
+                                    break
+                        if candidate:
+                            break
+                    if candidate:
+                        break
+                if candidate:
+                    view = await client.get(
+                        f"{url}/view",
+                        params={
+                            "filename": candidate.get("filename", ""),
+                            "subfolder": candidate.get("subfolder", ""),
+                            "type": candidate.get("type", "output"),
+                        },
+                    )
+                    if view.status_code >= 300:
+                        raise ArtError(
+                            502,
+                            "ComfyUI falhou ao entregar o vídeo "
+                            f"({view.status_code}).",
+                        )
+                    return view.content
+            await asyncio.sleep(2)
+    raise ArtError(504, "Tempo esgotado ao gerar o vídeo no ComfyUI.")
+
+
+def _video_negative() -> str:
+    return _env(
+        "LUMINUS_VIDEO_NEGATIVE",
+        "low quality, worst quality, deformed, distorted, disfigured, "
+        "motion smear, static, text, subtitle, watermark, logo, jpeg artifacts",
+    )
+
+
+async def _comfy_video_generate(
+    url: str,
+    prompt: str,
+    seed: int,
+    width: int,
+    height: int,
+    length: int,
+    fps: int,
+    steps: int,
+    cfg: float,
+    crf: float,
+) -> bytes:
+    workflow = _video_workflow(
+        prompt, _video_negative(), seed, width, height, length,
+        fps, steps, cfg, crf,
+    )
+    return await _comfy_video_job(url, workflow)
+
+
+def _video_i2v_workflow(
+    prompt: str,
+    negative: str,
+    seed: int,
+    width: int,
+    height: int,
+    length: int,
+    fps: int,
+    steps: int,
+    cfg: float,
+    crf: float,
+    input_name: str,
+    strength: float,
+) -> dict:
+    checkpoint = _env(
+        "LUMINUS_VIDEO_CHECKPOINT", "ltxv-2b-0.9.8-distilled-fp8.safetensors"
+    )
+    clip_name = _env(
+        "LUMINUS_VIDEO_CLIP", "t5-v1_1-xxl-encoder-Q5_K_M.gguf"
+    )
+    clip_node = _env("LUMINUS_VIDEO_CLIP_NODE", "CLIPLoaderGGUF")
+    if clip_node == "CLIPLoader":
+        load_clip = {
+            "class_type": "CLIPLoader",
+            "inputs": {"clip_name": clip_name, "type": "ltxv"},
+        }
+    else:
+        load_clip = {
+            "class_type": "CLIPLoaderGGUF",
+            "inputs": {"clip_name": clip_name, "type": "ltxv"},
+        }
+    return {
+        "1": {
+            "class_type": "CheckpointLoaderSimple",
+            "inputs": {"ckpt_name": checkpoint},
+        },
+        "2": load_clip,
+        "3": {
+            "class_type": "CLIPTextEncode",
+            "inputs": {"text": prompt, "clip": ["2", 0]},
+        },
+        "4": {
+            "class_type": "CLIPTextEncode",
+            "inputs": {"text": negative, "clip": ["2", 0]},
+        },
+        "5": {
+            "class_type": "LoadImage",
+            "inputs": {"image": input_name},
+        },
+        "6": {
+            "class_type": "LTXVImgToVideo",
+            "inputs": {
+                "positive": ["3", 0],
+                "negative": ["4", 0],
+                "vae": ["1", 2],
+                "image": ["5", 0],
+                "width": int(width),
+                "height": int(height),
+                "length": int(length),
+                "batch_size": 1,
+                "strength": float(strength),
+            },
+        },
+        "7": {
+            "class_type": "LTXVConditioning",
+            "inputs": {
+                "positive": ["6", 0],
+                "negative": ["6", 1],
+                "frame_rate": float(fps),
+            },
+        },
+        "8": {
+            "class_type": "LTXVScheduler",
+            "inputs": {
+                "steps": int(steps),
+                "max_shift": float(_env("LUMINUS_VIDEO_MAX_SHIFT", "2.05")),
+                "base_shift": float(_env("LUMINUS_VIDEO_BASE_SHIFT", "0.95")),
+                "stretch": True,
+                "terminal": float(_env("LUMINUS_VIDEO_TERMINAL", "0.1")),
+                "latent": ["6", 2],
+            },
+        },
+        "9": {
+            "class_type": "KSamplerSelect",
+            "inputs": {
+                "sampler_name": _env("LUMINUS_VIDEO_SAMPLER", "euler"),
+            },
+        },
+        "10": {
+            "class_type": "SamplerCustom",
+            "inputs": {
+                "model": ["1", 0],
+                "add_noise": True,
+                "noise_seed": int(seed),
+                "cfg": float(cfg),
+                "positive": ["7", 0],
+                "negative": ["7", 1],
+                "sampler": ["9", 0],
+                "sigmas": ["8", 0],
+                "latent_image": ["6", 2],
+            },
+        },
+        "11": {
+            "class_type": "VAEDecode",
+            "inputs": {"samples": ["10", 0], "vae": ["1", 2]},
+        },
+        "12": {
+            "class_type": "SaveWEBM",
+            "inputs": {
+                "images": ["11", 0],
+                "filename_prefix": "luminus_video",
+                "codec": _env("LUMINUS_VIDEO_CODEC", "vp9"),
+                "fps": float(fps),
+                "crf": float(crf),
+            },
+        },
+    }
+
+
+async def _comfy_video_i2v_generate(
+    url: str,
+    prompt: str,
+    seed: int,
+    width: int,
+    height: int,
+    length: int,
+    fps: int,
+    steps: int,
+    cfg: float,
+    crf: float,
+    input_name: str,
+    strength: float,
+) -> bytes:
+    workflow = _video_i2v_workflow(
+        prompt, _video_negative(), seed, width, height, length,
+        fps, steps, cfg, crf, input_name, strength,
+    )
+    return await _comfy_video_job(url, workflow)
+
+
+async def _render_video(
+    prompt: str,
+    seed: int,
+    width: int,
+    height: int,
+    length: int,
+    fps: int,
+    steps: int,
+    cfg: float,
+    crf: float,
+) -> bytes:
+    _unload_tts_for_art()
+    tried: set[str] = set()
+    last_error: ArtError | None = None
+    for _ in range(COMFY_ATTEMPTS):
+        worker = await _pick_worker(tried)
+        if worker is None:
+            worker = await _autostart_worker(tried)
+        if worker is None:
+            break
+        tried.add(worker.url)
+        try:
+            async with worker.lock:
+                print(f"[art] gerando video em {worker.label}")
+                try:
+                    return await _comfy_video_generate(
+                        worker.url, prompt, seed, width, height,
+                        length, fps, steps, cfg, crf,
+                    )
+                finally:
+                    await _comfy_free(worker.url)
+        except ArtError as exc:
+            last_error = exc
+            print(f"[art] video {worker.label} falhou: {exc.message}")
+        finally:
+            worker.busy = False
+    if last_error is not None:
+        raise last_error
+    raise ArtError(
+        503,
+        "Nenhum worker de imagem disponível para gerar o vídeo. "
+        "Verifique os serviços do ComfyUI.",
+    )
+
+
+async def _render_video_i2v(
+    prompt: str,
+    seed: int,
+    width: int,
+    height: int,
+    length: int,
+    fps: int,
+    steps: int,
+    cfg: float,
+    crf: float,
+    input_name: str,
+    strength: float,
+) -> bytes:
+    _unload_tts_for_art()
+    tried: set[str] = set()
+    last_error: ArtError | None = None
+    for _ in range(COMFY_ATTEMPTS):
+        worker = await _pick_worker(tried)
+        if worker is None:
+            worker = await _autostart_worker(tried)
+        if worker is None:
+            break
+        tried.add(worker.url)
+        try:
+            async with worker.lock:
+                print(f"[art] animando imagem (I2V) em {worker.label}")
+                try:
+                    return await _comfy_video_i2v_generate(
+                        worker.url, prompt, seed, width, height,
+                        length, fps, steps, cfg, crf, input_name, strength,
+                    )
+                finally:
+                    await _comfy_free(worker.url)
+        except ArtError as exc:
+            last_error = exc
+            print(f"[art] i2v {worker.label} falhou: {exc.message}")
+        finally:
+            worker.busy = False
+    if last_error is not None:
+        raise last_error
+    raise ArtError(
+        503,
+        "Nenhum worker de imagem disponível para animar o vídeo. "
+        "Verifique os serviços do ComfyUI.",
+    )
+
+
+def _comfy_input_dir() -> str:
+    path = _env("LUMINUS_COMFY_INPUT_DIR", "/home/ledilson/ComfyUI/input")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+async def _generate_cinematic_video(
+    body: dict,
+    prompt: str,
+    source: str,
+    warning: str,
+    seed: int,
+    fps: int,
+    length: int,
+    width: int,
+    height: int,
+    steps: int,
+    cfg: float,
+    crf: float,
+) -> dict:
+    """Gera um keyframe de alta qualidade e depois anima com LTXV image-to-video."""
+    ensure_dir()
+    ref = str(body.get("reference_image") or "").strip()
+    keyframe_url = ""
+    keyframe_source = "generated"
+    keyframe_path = ""
+    input_path = ""
+    input_name = ""
+    video_prompt = prompt
+    if ref:
+        safe = os.path.basename(ref)
+        candidate = os.path.join(ART_DIR, safe)
+        if not os.path.isfile(candidate):
+            raise ArtError(404, "Imagem de referência não encontrada.")
+        keyframe_path = candidate
+        keyframe_url = f"/art/{safe}"
+        keyframe_source = "reference"
+    else:
+        print("[art] gerando keyframe de alta qualidade...")
+        base_prompt, _kf_source, _kf_warn = await _build_keyframe_prompt(body)
+        prefix = _env("LUMINUS_ADULT_PREFIX", "masterpiece, best quality, ")
+        suffix = _env(
+            "LUMINUS_VIDEO_KEYFRAME_SUFFIX",
+            ", high detail anime illustration, visual novel CG, clean "
+            "linework, expressive eyes, rich cinematic lighting, "
+            "no text, no watermark, no border",
+        )
+        kf_prompt = prefix + base_prompt.strip().rstrip(" .,") + suffix
+        kf_seed = int(body.get("keyframe_seed") or seed)
+        kf_w = int(body.get("keyframe_width") or _env("LUMINUS_VIDEO_KEYFRAME_WIDTH", "1216"))
+        kf_h = int(body.get("keyframe_height") or _env("LUMINUS_VIDEO_KEYFRAME_HEIGHT", "704"))
+        kf_w = max(512, min(1536, kf_w)) // 32 * 32
+        kf_h = max(320, min(1536, kf_h)) // 32 * 32
+        print(f"[art] keyframe: {kf_prompt[:240]}")
+        kf_data = await _render_comfy(
+            kf_prompt,
+            kf_seed,
+            kf_w,
+            kf_h,
+            None,
+            adult=True,
+            photoreal=False,
+            face_detail=False,
+            hand_detail=False,
+            upscale=1.0,
+            style=str(body.get("style") or "anime"),
+        )
+        keyframe_url, kw, kh = _save(kf_data, prefix="keyframe", crop=False)
+        keyframe_path = os.path.join(ART_DIR, os.path.basename(keyframe_url))
+        print(f"[art] keyframe salvo: {keyframe_url} {kw}x{kh}")
+        motion = _env(
+            "LUMINUS_VIDEO_MOTION_SUFFIX",
+            ", subtle continuous motion: gently swaying hair, flickering "
+            "lantern flames, drifting embers and mist, slow cinematic "
+            "push-in, soft breathing, smooth animation",
+        )
+        video_prompt = (
+            prefix
+            + base_prompt.strip().rstrip(" .,")
+            + suffix
+            + motion
+        )
+    ext = os.path.splitext(keyframe_path)[1].lower() or ".jpg"
+    input_name = f"luminus_i2v_{uuid.uuid4().hex[:12]}{ext}"
+    input_path = os.path.join(_comfy_input_dir(), input_name)
+    try:
+        import shutil
+
+        shutil.copyfile(keyframe_path, input_path)
+        strength = float(
+            body.get("strength")
+            or _env("LUMINUS_VIDEO_I2V_STRENGTH", "0.95")
+        )
+        strength = max(0.0, min(1.0, strength))
+        data = await _render_video_i2v(
+            video_prompt, seed, width, height, length, fps, steps, cfg, crf,
+            input_name, strength,
+        )
+    finally:
+        try:
+            if input_path and os.path.isfile(input_path):
+                os.remove(input_path)
+        except OSError:
+            pass
+    if not data or len(data) < 1000:
+        raise ArtError(502, "ComfyUI retornou um vídeo vazio.")
+    name = f"video-{uuid.uuid4().hex[:12]}.webm"
+    with open(os.path.join(ART_DIR, name), "wb") as fh:
+        fh.write(data)
+    return {
+        "url": f"/art/{name}",
+        "keyframe_url": keyframe_url,
+        "keyframe_source": keyframe_source,
+        "mode": "cinematic",
+        "prompt": video_prompt,
+        "prompt_source": source,
+        "warning": warning,
+        "seed": seed,
+        "width": width,
+        "height": height,
+        "fps": fps,
+        "frames": length,
+        "seconds": round(length / fps, 2),
+        "steps": steps,
+        "crf": crf,
+        "format": "webm",
+        "size": len(data),
+    }
+
+
+async def generate_video(body: dict) -> dict:
+    ensure_dir()
+    prompt, source, warning = await _build_video_prompt(body)
+    _adult_guard(prompt)
+    seed = body.get("seed")
+    seed = int(seed) if seed else random.randint(1, 2_147_483_647)
+    fps = max(8, min(30, int(body.get("fps") or _env("LUMINUS_VIDEO_FPS", "24"))))
+    seconds = float(body.get("seconds") or _env("LUMINUS_VIDEO_SECONDS", "5"))
+    seconds = max(2.0, min(10.0, seconds))
+    length = max(17, min(241, int(round(seconds * fps / 8)) * 8 + 1))
+    width = int(body.get("width") or _env("LUMINUS_VIDEO_WIDTH", "1024"))
+    height = int(body.get("height") or _env("LUMINUS_VIDEO_HEIGHT", "576"))
+    width = max(256, min(1280, width)) // 32 * 32
+    height = max(192, min(1280, height)) // 32 * 32
+    steps = max(1, min(60, int(body.get("steps") or _env("LUMINUS_VIDEO_STEPS", "10"))))
+    cfg = float(body.get("cfg") or _env("LUMINUS_VIDEO_CFG", "1.0"))
+    crf = max(0.0, min(63.0, float(body.get("crf") or _env("LUMINUS_VIDEO_CRF", "20"))))
+    mode = str(body.get("mode") or _env("LUMINUS_VIDEO_MODE", "cinematic")).strip().lower()
+    if mode in ("cinematic", "high", "i2v", "keyframe", "hd"):
+        return await _generate_cinematic_video(
+            body, prompt, source, warning, seed, fps, length,
+            width, height, steps, cfg, crf,
+        )
+    data = await _render_video(
+        prompt, seed, width, height, length, fps, steps, cfg, crf
+    )
+    if not data or len(data) < 1000:
+        raise ArtError(502, "ComfyUI retornou um vídeo vazio.")
+    name = f"video-{uuid.uuid4().hex[:12]}.webm"
+    path = os.path.join(ART_DIR, name)
+    with open(path, "wb") as fh:
+        fh.write(data)
+    return {
+        "url": f"/art/{name}",
+        "mode": "fast",
+        "prompt": prompt,
+        "prompt_source": source,
+        "warning": warning,
+        "seed": seed,
+        "width": width,
+        "height": height,
+        "fps": fps,
+        "frames": length,
+        "seconds": round(length / fps, 2),
+        "steps": steps,
+        "crf": crf,
+        "format": "webm",
+        "size": len(data),
+    }
+
+
 def gallery(limit: int = 40) -> list[dict]:
     ensure_dir()
     items: list[dict] = []
     for name in os.listdir(ART_DIR):
-        if not name.lower().endswith((".jpg", ".jpeg", ".png")):
+        low = name.lower()
+        if not low.endswith((".jpg", ".jpeg", ".png", ".webm", ".mp4")):
             continue
         path = os.path.join(ART_DIR, name)
         try:
@@ -1799,6 +2605,7 @@ def gallery(limit: int = 40) -> list[dict]:
             {
                 "name": name,
                 "url": f"/art/{name}",
+                "kind": "video" if low.endswith((".webm", ".mp4")) else "image",
                 "created_at": stat.st_mtime,
                 "size": stat.st_size,
             }

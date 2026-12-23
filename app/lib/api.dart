@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'mobile_mode.dart';
 import 'net/udp_discovery.dart';
 
 class World {
@@ -15,6 +16,145 @@ class World {
     id: j['id'] as int,
     name: (j['name'] ?? '') as String,
     description: (j['description'] ?? '') as String,
+  );
+}
+
+class Story {
+  final int id;
+  final int? worldId;
+  final String title;
+  final String description;
+  final String rating;
+  final List<String> tags;
+  final String cover;
+  final String opening;
+  final List<int> castIds;
+  final Map<String, int> castMap;
+  final int? defaultCharacterId;
+  final String visibility;
+  final String reviewState;
+  final String synopsis;
+  final int plays;
+  final int likes;
+  final Map<String, dynamic> narrative;
+
+  Story({
+    required this.id,
+    this.worldId,
+    required this.title,
+    this.description = '',
+    this.rating = 'sfw',
+    this.tags = const [],
+    this.cover = '',
+    this.opening = '',
+    this.castIds = const [],
+    this.castMap = const {},
+    this.defaultCharacterId,
+    this.visibility = 'private',
+    this.reviewState = 'draft',
+    this.synopsis = '',
+    this.plays = 0,
+    this.likes = 0,
+    this.narrative = const {},
+  });
+
+  factory Story.fromJson(Map<String, dynamic> j) => Story(
+    id: j['id'] as int,
+    worldId: j['world_id'] as int?,
+    title: (j['title'] ?? '') as String,
+    description: (j['description'] ?? '') as String,
+    rating: (j['rating'] ?? 'sfw') as String,
+    tags: ((j['tags'] as List?) ?? const []).map((e) => e.toString()).toList(),
+    cover: (j['cover'] ?? '') as String,
+    opening: (j['opening'] ?? '') as String,
+    castIds: ((j['cast_ids'] as List?) ?? const [])
+        .map((e) => e as int)
+        .toList(),
+    castMap: ((j['cast_map'] as Map?) ?? const {}).map(
+      (k, v) => MapEntry(k.toString(), v as int),
+    ),
+    defaultCharacterId: j['default_character_id'] as int?,
+    visibility: (j['visibility'] ?? 'private') as String,
+    reviewState: (j['review_state'] ?? 'draft') as String,
+    synopsis: (j['synopsis'] ?? '') as String,
+    plays: (j['plays'] ?? 0) as int,
+    likes: (j['likes'] ?? 0) as int,
+    narrative: ((j['narrative'] as Map?) ?? const {}).cast<String, dynamic>(),
+  );
+}
+
+class Asset {
+  final int id;
+  final String kind;
+  final String role;
+  final String path;
+  final String thumb;
+  final String prompt;
+  final int seed;
+  final int cost;
+  final String rating;
+  final int? characterId;
+  final int? storyId;
+  final int? sessionId;
+  final double createdAt;
+
+  Asset({
+    required this.id,
+    this.kind = 'image',
+    this.role = 'scene',
+    required this.path,
+    this.thumb = '',
+    this.prompt = '',
+    this.seed = 0,
+    this.cost = 0,
+    this.rating = 'sfw',
+    this.characterId,
+    this.storyId,
+    this.sessionId,
+    this.createdAt = 0,
+  });
+
+  factory Asset.fromJson(Map<String, dynamic> j) => Asset(
+    id: j['id'] as int,
+    kind: (j['kind'] ?? 'image') as String,
+    role: (j['role'] ?? 'scene') as String,
+    path: (j['path'] ?? '') as String,
+    thumb: (j['thumb'] ?? '') as String,
+    prompt: (j['prompt'] ?? '') as String,
+    seed: (j['seed'] ?? 0) as int,
+    cost: (j['cost'] ?? 0) as int,
+    rating: (j['rating'] ?? 'sfw') as String,
+    characterId: j['character_id'] as int?,
+    storyId: j['story_id'] as int?,
+    sessionId: j['session_id'] as int?,
+    createdAt: ((j['created_at'] ?? 0) as num).toDouble(),
+  );
+}
+
+class Persona {
+  final int id;
+  final String name;
+  final String description;
+  final String appearance;
+  final String personality;
+  final int? storyId;
+
+  Persona({
+    required this.id,
+    required this.name,
+    this.description = '',
+    this.appearance = '',
+    this.personality = '',
+    this.storyId,
+  });
+
+  factory Persona.fromJson(Map<String, dynamic> j) => Persona(
+    id: j['id'] as int,
+    name: (j['name'] ?? '') as String,
+    description: (j['description'] ?? '') as String,
+    appearance: (j['appearance'] ?? '') as String,
+    personality: (j['personality'] ?? '') as String,
+    storyId: j['story_id'] as int?,
   );
 }
 
@@ -209,11 +349,13 @@ class Session {
   final int id;
   final int characterId;
   final int? protagonistId;
+  final int? storyId;
   final int? placeId;
   final String title;
   final String summary;
   final String lastLine;
   final String sceneImage;
+  final String sceneVideo;
   final int turnCount;
   final double updatedAt;
   final List<int> castIds;
@@ -223,11 +365,13 @@ class Session {
     required this.id,
     required this.characterId,
     this.protagonistId,
+    this.storyId,
     this.placeId,
     required this.title,
     this.summary = '',
     this.lastLine = '',
     this.sceneImage = '',
+    this.sceneVideo = '',
     this.turnCount = 0,
     this.updatedAt = 0,
     this.castIds = const [],
@@ -238,11 +382,13 @@ class Session {
     id: j['id'] as int,
     characterId: j['character_id'] as int,
     protagonistId: j['protagonist_id'] as int?,
+    storyId: (j['story_id'] as num?)?.toInt(),
     placeId: (j['place_id'] as num?)?.toInt(),
     title: (j['title'] ?? '') as String,
     summary: (j['summary'] ?? '') as String,
     lastLine: (j['last_line'] ?? '') as String,
     sceneImage: (j['scene_image'] ?? '') as String,
+    sceneVideo: (j['scene_video'] ?? '') as String,
     turnCount: (j['turn_count'] ?? 0) as int,
     updatedAt: ((j['updated_at'] ?? 0) as num).toDouble(),
     castIds: ((j['cast_ids'] as List?) ?? const [])
@@ -456,7 +602,10 @@ class ApiClient {
   static String adminKey = '';
 
   static Uri _u(String path) => Uri.parse('$baseUrl$path');
-  static const _json = {'Content-Type': 'application/json'};
+  static Map<String, String> get _json => {
+    'Content-Type': 'application/json',
+    if (adminKey.isNotEmpty) 'X-Admin-Key': adminKey,
+  };
 
   static String _detail(
     Map<String, dynamic> data,
@@ -478,6 +627,19 @@ class ApiClient {
       final r = await http
           .get(Uri.parse('$url/api/ping'))
           .timeout(const Duration(milliseconds: 1500));
+      return r.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> serverReachable([String? url]) async {
+    final target = (url ?? baseUrl).trim().replaceAll(RegExp(r'/+$'), '');
+    if (target.isEmpty) return false;
+    try {
+      final r = await http
+          .get(Uri.parse('$target/api/ping'))
+          .timeout(const Duration(seconds: 2));
       return r.statusCode == 200;
     } catch (_) {
       return false;
@@ -568,7 +730,7 @@ class ApiClient {
 
   static Future<Map<String, dynamic>> generatePortraits(int characterId) async {
     final r = await http
-        .post(_u('/api/characters/$characterId/portraits'))
+        .post(_u('/api/characters/$characterId/portraits'), headers: _json)
         .timeout(const Duration(minutes: 10));
     Map<String, dynamic> data;
     try {
@@ -587,7 +749,7 @@ class ApiClient {
 
   static Future<Map<String, dynamic>> regenerateVisual(int characterId) async {
     final r = await http
-        .post(_u('/api/characters/$characterId/visual'))
+        .post(_u('/api/characters/$characterId/visual'), headers: _json)
         .timeout(const Duration(minutes: 3));
     Map<String, dynamic> data;
     try {
@@ -618,36 +780,44 @@ class ApiClient {
     return 'Algo deu errado. Tente de novo em instantes.';
   }
 
+  static Future<Map<String, dynamic>> authStatus() async {
+    final r = await http
+        .get(_u('/api/auth/status'), headers: _json)
+        .timeout(const Duration(seconds: 10));
+    if (r.statusCode >= 300) throw 'HTTP ${r.statusCode}';
+    return (jsonDecode(r.body) as Map).cast<String, dynamic>();
+  }
+
   static Future<Map<String, dynamic>> health() async {
     final ping = await http
-        .get(_u('/api/ping'))
+        .get(_u('/api/ping'), headers: _json)
         .timeout(const Duration(seconds: 3));
     if (ping.statusCode != 200) {
       throw 'Servidor respondeu HTTP ${ping.statusCode}.';
     }
     final r = await http
-        .get(_u('/api/health'))
+        .get(_u('/api/health'), headers: _json)
         .timeout(const Duration(seconds: 20));
     return jsonDecode(r.body) as Map<String, dynamic>;
   }
 
   static Future<Map<String, dynamic>> warmupStart() async {
     final r = await http
-        .post(_u('/api/warmup'))
+        .post(_u('/api/warmup'), headers: _json)
         .timeout(const Duration(seconds: 15));
     return jsonDecode(r.body) as Map<String, dynamic>;
   }
 
   static Future<Map<String, dynamic>> warmupStatus() async {
     final r = await http
-        .get(_u('/api/warmup'))
+        .get(_u('/api/warmup'), headers: _json)
         .timeout(const Duration(seconds: 10));
     return jsonDecode(r.body) as Map<String, dynamic>;
   }
 
   static Future<List<String>> voices() async {
     final r = await http
-        .get(_u('/api/voices'))
+        .get(_u('/api/voices'), headers: _json)
         .timeout(const Duration(seconds: 10));
     final d = jsonDecode(r.body) as Map<String, dynamic>;
     return ((d['voices'] as List?) ?? const [])
@@ -657,7 +827,7 @@ class ApiClient {
 
   static Future<List<World>> worlds() async {
     final r = await http
-        .get(_u('/api/worlds'))
+        .get(_u('/api/worlds'), headers: _json)
         .timeout(const Duration(seconds: 10));
     return (jsonDecode(r.body) as List)
         .map((e) => World.fromJson(e as Map<String, dynamic>))
@@ -667,7 +837,7 @@ class ApiClient {
   static Future<List<Place>> places({int? worldId}) async {
     final q = worldId == null ? '' : '?world_id=$worldId';
     final r = await http
-        .get(_u('/api/places$q'))
+        .get(_u('/api/places$q'), headers: _json)
         .timeout(const Duration(seconds: 10));
     if (r.statusCode >= 300) {
       throw _detail({}, r.statusCode, 'Falha ao carregar os ambientes.');
@@ -752,7 +922,7 @@ class ApiClient {
 
   static Future<void> deletePlace(int id) async {
     final r = await http
-        .delete(_u('/api/places/$id'))
+        .delete(_u('/api/places/$id'), headers: _json)
         .timeout(const Duration(seconds: 10));
     if (r.statusCode >= 300) throw 'HTTP ${r.statusCode}';
   }
@@ -768,12 +938,227 @@ class ApiClient {
     return World.fromJson(jsonDecode(r.body) as Map<String, dynamic>);
   }
 
+  static Future<List<Story>> stories() async {
+    final r = await http
+        .get(_u('/api/stories'), headers: _json)
+        .timeout(const Duration(seconds: 10));
+    return (jsonDecode(r.body) as List)
+        .map((e) => Story.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  static Future<Story> createStory(Map<String, dynamic> body) async {
+    final r = await http
+        .post(_u('/api/stories'), headers: _json, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 15));
+    Map<String, dynamic> data;
+    try {
+      data = jsonDecode(r.body) as Map<String, dynamic>;
+    } catch (_) {
+      data = {};
+    }
+    if (r.statusCode >= 300) {
+      throw Exception(_detail(data, r.statusCode, 'falha ao criar história'));
+    }
+    return Story.fromJson(data);
+  }
+
+  static Future<void> archiveStory(int id) async {
+    final r = await http
+        .delete(_u('/api/stories/$id'), headers: _json)
+        .timeout(const Duration(seconds: 10));
+    if (r.statusCode >= 300) {
+      throw Exception('falha ao arquivar história (HTTP ${r.statusCode})');
+    }
+  }
+
+  static Future<Session> startStory(int id, {String title = ''}) async {
+    final r = await http
+        .post(
+          _u('/api/stories/$id/start'),
+          headers: _json,
+          body: jsonEncode({'title': title}),
+        )
+        .timeout(const Duration(seconds: 30));
+    Map<String, dynamic> data;
+    try {
+      data = jsonDecode(r.body) as Map<String, dynamic>;
+    } catch (_) {
+      data = {};
+    }
+    if (r.statusCode >= 300) {
+      throw Exception(_detail(data, r.statusCode, 'falha ao iniciar história'));
+    }
+    return Session.fromJson(data);
+  }
+
+  static Future<Map<String, dynamic>> storyState(int sessionId) async {
+    final r = await http
+        .get(_u('/api/sessions/$sessionId/story'), headers: _json)
+        .timeout(const Duration(seconds: 10));
+    return jsonDecode(r.body) as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> storyScene(int sessionId) async {
+    final r = await http
+        .get(_u('/api/sessions/$sessionId/story/scene'), headers: _json)
+        .timeout(const Duration(seconds: 10));
+    return jsonDecode(r.body) as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> prepareStoryScene(
+    int sessionId, {
+    String? sceneId,
+  }) async {
+    final r = await http
+        .post(
+          _u('/api/sessions/$sessionId/story/scene/prepare'),
+          headers: _json,
+          body: jsonEncode({'scene_id': sceneId}),
+        )
+        .timeout(const Duration(seconds: 10));
+    return jsonDecode(r.body) as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> resolveStoryScene(
+    int sessionId, {
+    String? sceneId,
+    int? level,
+    String? choice,
+  }) async {
+    final r = await http
+        .post(
+          _u('/api/sessions/$sessionId/story/scene/resolve'),
+          headers: _json,
+          body: jsonEncode({
+            'scene_id': sceneId,
+            'level': level,
+            'choice': choice,
+          }),
+        )
+        .timeout(const Duration(seconds: 10));
+    return jsonDecode(r.body) as Map<String, dynamic>;
+  }
+
+  static Future<Story> story(int id) async {
+    final r = await http
+        .get(_u('/api/stories/$id'), headers: _json)
+        .timeout(const Duration(seconds: 10));
+    return Story.fromJson(jsonDecode(r.body) as Map<String, dynamic>);
+  }
+
+  static Future<Story> publishStory(int id, String visibility) async {
+    final r = await http
+        .post(
+          _u('/api/stories/$id/publish'),
+          headers: _json,
+          body: jsonEncode({'visibility': visibility}),
+        )
+        .timeout(const Duration(seconds: 10));
+    return Story.fromJson(jsonDecode(r.body) as Map<String, dynamic>);
+  }
+
+  static Future<List<Session>> storySessions(int storyId) async {
+    final r = await http
+        .get(_u('/api/sessions?story_id=$storyId'), headers: _json)
+        .timeout(const Duration(seconds: 10));
+    return (jsonDecode(r.body) as List)
+        .map((e) => Session.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  static Future<List<Asset>> assets({
+    int? storyId,
+    int? characterId,
+    int? sessionId,
+    String? kind,
+    String? role,
+    int limit = 80,
+  }) async {
+    final q = <String>[
+      'limit=$limit',
+      if (storyId != null) 'story_id=$storyId',
+      if (characterId != null) 'character_id=$characterId',
+      if (sessionId != null) 'session_id=$sessionId',
+      if (kind != null) 'kind=$kind',
+      if (role != null) 'role=$role',
+    ].join('&');
+    final r = await http
+        .get(_u('/api/assets?$q'), headers: _json)
+        .timeout(const Duration(seconds: 10));
+    if (r.statusCode >= 300) {
+      throw Exception('falha ao carregar a galeria (HTTP ${r.statusCode})');
+    }
+    return (jsonDecode(r.body) as List)
+        .map((e) => Asset.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  static Future<Asset> patchAsset(int id, Map<String, dynamic> body) async {
+    final r = await http
+        .patch(_u('/api/assets/$id'), headers: _json, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 10));
+    return Asset.fromJson(jsonDecode(r.body) as Map<String, dynamic>);
+  }
+
+  static Future<void> deleteAsset(int id) async {
+    await http
+        .delete(_u('/api/assets/$id'), headers: _json)
+        .timeout(const Duration(seconds: 10));
+  }
+
+  static Future<void> setStoryCover(int storyId, String path) async {
+    final r = await http
+        .post(
+          _u('/api/stories/$storyId/cover'),
+          headers: _json,
+          body: jsonEncode({'path': path}),
+        )
+        .timeout(const Duration(seconds: 10));
+    if (r.statusCode >= 300) {
+      throw Exception('falha ao definir capa (HTTP ${r.statusCode})');
+    }
+  }
+
+  static Future<void> setStoryScene(int storyId, String path) async {
+    final r = await http
+        .post(
+          _u('/api/stories/$storyId/scene-image'),
+          headers: _json,
+          body: jsonEncode({'path': path}),
+        )
+        .timeout(const Duration(seconds: 10));
+    if (r.statusCode >= 300) {
+      throw Exception('falha ao definir cena (HTTP ${r.statusCode})');
+    }
+  }
+
+  static Future<void> setCharacterAvatar(int characterId, String path) async {
+    final r = await http
+        .post(
+          _u('/api/characters/$characterId/avatar'),
+          headers: _json,
+          body: jsonEncode({'path': path}),
+        )
+        .timeout(const Duration(seconds: 10));
+    if (r.statusCode >= 300) {
+      throw Exception('falha ao definir avatar (HTTP ${r.statusCode})');
+    }
+  }
+
+  static Future<Map<String, dynamic>> costs() async {
+    final r = await http
+        .get(_u('/api/costs'), headers: _json)
+        .timeout(const Duration(seconds: 10));
+    return jsonDecode(r.body) as Map<String, dynamic>;
+  }
+
   static Future<List<WorldVoice>> sessionVoices(
     int sessionId, {
     int limit = 20,
   }) async {
     final r = await http
-        .get(_u('/api/sessions/$sessionId/voices?limit=$limit'))
+        .get(_u('/api/sessions/$sessionId/voices?limit=$limit'), headers: _json)
         .timeout(const Duration(seconds: 15));
     final data = (jsonDecode(r.body) as Map).cast<String, dynamic>();
     if (r.statusCode >= 300) {
@@ -786,7 +1171,7 @@ class ApiClient {
 
   static Future<WorldVoice> generateSessionVoice(int sessionId) async {
     final r = await http
-        .post(_u('/api/sessions/$sessionId/voices'))
+        .post(_u('/api/sessions/$sessionId/voices'), headers: _json)
         .timeout(const Duration(minutes: 2));
     final data = (jsonDecode(r.body) as Map).cast<String, dynamic>();
     if (r.statusCode >= 300) {
@@ -801,7 +1186,7 @@ class ApiClient {
   }) async {
     final include = includeSessions ? 'true' : 'false';
     final r = await http
-        .get(_u('/api/worlds/$worldId/export?include_sessions=$include'))
+        .get(_u('/api/worlds/$worldId/export?include_sessions=$include'), headers: _json)
         .timeout(const Duration(minutes: 2));
     if (r.statusCode >= 300) {
       Map<String, dynamic> data = {};
@@ -841,7 +1226,7 @@ class ApiClient {
       if (includeArchived) 'include_archived=1',
     ].join('&');
     final r = await http
-        .get(_u('/api/characters${q.isEmpty ? '' : '?$q'}'))
+        .get(_u('/api/characters${q.isEmpty ? '' : '?$q'}'), headers: _json)
         .timeout(const Duration(seconds: 10));
     return (jsonDecode(r.body) as List)
         .map((e) => Character.fromJson(e as Map<String, dynamic>))
@@ -878,7 +1263,7 @@ class ApiClient {
 
   static Future<void> deleteCharacter(int id) async {
     await http
-        .delete(_u('/api/characters/$id'))
+        .delete(_u('/api/characters/$id'), headers: _json)
         .timeout(const Duration(seconds: 10));
   }
 
@@ -928,12 +1313,82 @@ class ApiClient {
     return (d['draft'] as Map).cast<String, dynamic>();
   }
 
+  static Future<Map<String, dynamic>> assistantChat({
+    required String message,
+    int? chatId,
+    String contextType = '',
+    int? contextId,
+  }) async {
+    final r = await http
+        .post(
+          _u('/api/assistant/chat'),
+          headers: _json,
+          body: jsonEncode({
+            'message': message,
+            'chat_id': chatId,
+            'context_type': contextType,
+            'context_id': contextId,
+          }),
+        )
+        .timeout(const Duration(seconds: 180));
+    Map<String, dynamic> data = {};
+    try {
+      data = (jsonDecode(r.body) as Map).cast<String, dynamic>();
+    } catch (_) {}
+    if (r.statusCode >= 300) {
+      throw _detail(data, r.statusCode, 'A Luxile não conseguiu responder.');
+    }
+    return data;
+  }
+
+  static Future<Map<String, dynamic>> assistantApply(
+    List<Map<String, dynamic>> actions,
+  ) async {
+    final r = await http
+        .post(
+          _u('/api/assistant/apply'),
+          headers: _json,
+          body: jsonEncode({'actions': actions}),
+        )
+        .timeout(const Duration(seconds: 60));
+    Map<String, dynamic> data = {};
+    try {
+      data = (jsonDecode(r.body) as Map).cast<String, dynamic>();
+    } catch (_) {}
+    if (r.statusCode >= 300) {
+      throw _detail(data, r.statusCode, 'Falha ao aplicar a alteração.');
+    }
+    return data;
+  }
+
+  static Future<List<Map<String, dynamic>>> assistantChats() async {
+    final r = await http
+        .get(_u('/api/assistant/chats'), headers: _json)
+        .timeout(const Duration(seconds: 10));
+    return ((jsonDecode(r.body) as List?) ?? const [])
+        .map((e) => (e as Map).cast<String, dynamic>())
+        .toList();
+  }
+
+  static Future<Map<String, dynamic>> assistantChatHistory(int chatId) async {
+    final r = await http
+        .get(_u('/api/assistant/chats/$chatId'), headers: _json)
+        .timeout(const Duration(seconds: 10));
+    return (jsonDecode(r.body) as Map).cast<String, dynamic>();
+  }
+
+  static Future<void> assistantDeleteChat(int chatId) async {
+    await http
+        .delete(_u('/api/assistant/chats/$chatId'), headers: _json)
+        .timeout(const Duration(seconds: 10));
+  }
+
   static Future<List<Session>> allSessions({
     bool includeArchived = false,
   }) async {
     final q = includeArchived ? '?include_archived=1' : '';
     final r = await http
-        .get(_u('/api/sessions$q'))
+        .get(_u('/api/sessions$q'), headers: _json)
         .timeout(const Duration(seconds: 10));
     return (jsonDecode(r.body) as List)
         .map((e) => Session.fromJson(e as Map<String, dynamic>))
@@ -942,7 +1397,7 @@ class ApiClient {
 
   static Future<ManaInfo> mana() async {
     final r = await http
-        .get(_u('/api/mana'))
+        .get(_u('/api/mana'), headers: _json)
         .timeout(const Duration(seconds: 10));
     return ManaInfo.fromJson(
       (jsonDecode(r.body) as Map).cast<String, dynamic>(),
@@ -951,7 +1406,7 @@ class ApiClient {
 
   static Future<ManaInfo> claimDailyMana() async {
     final r = await http
-        .post(_u('/api/mana/daily'))
+        .post(_u('/api/mana/daily'), headers: _json)
         .timeout(const Duration(seconds: 15));
     final data = (jsonDecode(r.body) as Map).cast<String, dynamic>();
     if (r.statusCode >= 300) {
@@ -962,7 +1417,7 @@ class ApiClient {
 
   static Future<Session> session(int id) async {
     final r = await http
-        .get(_u('/api/sessions/$id'))
+        .get(_u('/api/sessions/$id'), headers: _json)
         .timeout(const Duration(seconds: 10));
     final data = (jsonDecode(r.body) as Map).cast<String, dynamic>();
     if (r.statusCode >= 300) {
@@ -973,7 +1428,7 @@ class ApiClient {
 
   static Future<Character> character(int id) async {
     final r = await http
-        .get(_u('/api/characters/$id'))
+        .get(_u('/api/characters/$id'), headers: _json)
         .timeout(const Duration(seconds: 10));
     final data = (jsonDecode(r.body) as Map).cast<String, dynamic>();
     if (r.statusCode >= 300) {
@@ -989,7 +1444,7 @@ class ApiClient {
     final q = StringBuffer('?character_id=$characterId');
     if (includeArchived) q.write('&include_archived=1');
     final r = await http
-        .get(_u('/api/sessions$q'))
+        .get(_u('/api/sessions$q'), headers: _json)
         .timeout(const Duration(seconds: 10));
     return (jsonDecode(r.body) as List)
         .map((e) => Session.fromJson(e as Map<String, dynamic>))
@@ -1028,7 +1483,7 @@ class ApiClient {
 
   static Future<SessionCast> sessionCast(int sessionId) async {
     final r = await http
-        .get(_u('/api/sessions/$sessionId/cast'))
+        .get(_u('/api/sessions/$sessionId/cast'), headers: _json)
         .timeout(const Duration(seconds: 10));
     return SessionCast.fromJson(jsonDecode(r.body) as Map<String, dynamic>);
   }
@@ -1046,7 +1501,10 @@ class ApiClient {
 
   static Future<Session> removeCast(int sessionId, int characterId) async {
     final r = await http
-        .delete(_u('/api/sessions/$sessionId/cast/$characterId'))
+        .delete(
+          _u('/api/sessions/$sessionId/cast/$characterId'),
+          headers: _json,
+        )
         .timeout(const Duration(seconds: 10));
     return Session.fromJson(jsonDecode(r.body) as Map<String, dynamic>);
   }
@@ -1064,7 +1522,7 @@ class ApiClient {
 
   static Future<void> deleteSession(int id) async {
     await http
-        .delete(_u('/api/sessions/$id'))
+        .delete(_u('/api/sessions/$id'), headers: _json)
         .timeout(const Duration(seconds: 10));
   }
 
@@ -1090,6 +1548,40 @@ class ApiClient {
       throw detail is String && detail.isNotEmpty
           ? detail
           : 'Falha ao ilustrar a cena (HTTP ${r.statusCode}).';
+    }
+    return d;
+  }
+
+  static Future<Map<String, dynamic>> generateVideo(
+    int sessionId, {
+    String style = 'anime',
+    double seconds = 5,
+    String mode = 'cinematic',
+    bool useSceneImage = false,
+  }) async {
+    final r = await http
+        .post(
+          _u('/api/sessions/$sessionId/video'),
+          headers: _json,
+          body: jsonEncode({
+            'style': style,
+            'seconds': seconds,
+            'mode': mode,
+            'use_scene_image': useSceneImage,
+          }),
+        )
+        .timeout(const Duration(minutes: 25));
+    Map<String, dynamic> d;
+    try {
+      d = jsonDecode(r.body) as Map<String, dynamic>;
+    } catch (_) {
+      d = {};
+    }
+    if (r.statusCode >= 300) {
+      final detail = d['detail'];
+      throw detail is String && detail.isNotEmpty
+          ? detail
+          : 'Falha ao gerar o vídeo da cena (HTTP ${r.statusCode}).';
     }
     return d;
   }
@@ -1137,7 +1629,7 @@ class ApiClient {
 
   static Future<List<Map<String, dynamic>>> artGallery({int limit = 40}) async {
     final r = await http
-        .get(_u('/api/art/gallery?limit=$limit'))
+        .get(_u('/api/art/gallery?limit=$limit'), headers: _json)
         .timeout(const Duration(seconds: 10));
     return (jsonDecode(r.body) as List)
         .map((e) => (e as Map).cast<String, dynamic>())
@@ -1165,7 +1657,7 @@ class ApiClient {
 
   static Future<Map<String, dynamic>> opening(int sessionId) async {
     final r = await http
-        .post(_u('/api/sessions/$sessionId/opening'))
+        .post(_u('/api/sessions/$sessionId/opening'), headers: _json)
         .timeout(const Duration(minutes: 6));
     Map<String, dynamic> d;
     try {
@@ -1184,7 +1676,7 @@ class ApiClient {
 
   static Future<List<ChatMessage>> messages(int sessionId) async {
     final r = await http
-        .get(_u('/api/sessions/$sessionId/messages'))
+        .get(_u('/api/sessions/$sessionId/messages'), headers: _json)
         .timeout(const Duration(seconds: 10));
     return (jsonDecode(r.body) as List)
         .map((e) => ChatMessage.fromJson(e as Map<String, dynamic>))
@@ -1193,7 +1685,7 @@ class ApiClient {
 
   static Future<Map<String, dynamic>> threads(int sessionId) async {
     final r = await http
-        .get(_u('/api/sessions/$sessionId/threads'))
+        .get(_u('/api/sessions/$sessionId/threads'), headers: _json)
         .timeout(const Duration(seconds: 15));
     Map<String, dynamic> data;
     try {
@@ -1217,6 +1709,7 @@ class ApiClient {
             '/api/sessions/$sessionId/search'
             '?q=${Uri.encodeQueryComponent(query)}',
           ),
+          headers: _json,
         )
         .timeout(const Duration(seconds: 20));
     Map<String, dynamic> data;
@@ -1235,7 +1728,7 @@ class ApiClient {
 
   static Future<Map<String, dynamic>> sessionTree(int sessionId) async {
     final r = await http
-        .get(_u('/api/sessions/$sessionId/tree'))
+        .get(_u('/api/sessions/$sessionId/tree'), headers: _json)
         .timeout(const Duration(seconds: 15));
     Map<String, dynamic> data;
     try {
@@ -1251,7 +1744,7 @@ class ApiClient {
 
   static Future<Map<String, dynamic>> codex(int sessionId) async {
     final r = await http
-        .get(_u('/api/sessions/$sessionId/codex'))
+        .get(_u('/api/sessions/$sessionId/codex'), headers: _json)
         .timeout(const Duration(seconds: 20));
     Map<String, dynamic> data;
     try {
@@ -1267,7 +1760,7 @@ class ApiClient {
 
   static Future<Map<String, dynamic>> director(int sessionId) async {
     final r = await http
-        .get(_u('/api/sessions/$sessionId/director'))
+        .get(_u('/api/sessions/$sessionId/director'), headers: _json)
         .timeout(const Duration(seconds: 20));
     Map<String, dynamic> data;
     try {
@@ -1283,7 +1776,7 @@ class ApiClient {
 
   static Future<Map<String, dynamic>> digest(int sessionId) async {
     final r = await http
-        .get(_u('/api/sessions/$sessionId/digest'))
+        .get(_u('/api/sessions/$sessionId/digest'), headers: _json)
         .timeout(const Duration(seconds: 15));
     Map<String, dynamic> data;
     try {
@@ -1299,7 +1792,7 @@ class ApiClient {
 
   static Future<Map<String, dynamic>> chronicle(int sessionId) async {
     final r = await http
-        .get(_u('/api/sessions/$sessionId/chronicle'))
+        .get(_u('/api/sessions/$sessionId/chronicle'), headers: _json)
         .timeout(const Duration(seconds: 30));
     Map<String, dynamic> data;
     try {
@@ -1330,21 +1823,27 @@ class ApiClient {
 
   static Future<void> deleteMessage(int sessionId, int messageId) async {
     final r = await http
-        .delete(_u('/api/sessions/$sessionId/messages/$messageId'))
+        .delete(
+          _u('/api/sessions/$sessionId/messages/$messageId'),
+          headers: _json,
+        )
         .timeout(const Duration(seconds: 10));
     if (r.statusCode >= 300) throw 'HTTP ${r.statusCode}';
   }
 
   static Future<void> truncateAfter(int sessionId, int messageId) async {
     final r = await http
-        .post(_u('/api/sessions/$sessionId/messages/$messageId/truncate'))
+        .post(
+          _u('/api/sessions/$sessionId/messages/$messageId/truncate'),
+          headers: _json,
+        )
         .timeout(const Duration(seconds: 10));
     if (r.statusCode >= 300) throw 'HTTP ${r.statusCode}';
   }
 
   static Future<List<Choice>> choices(int sessionId) async {
     final r = await http
-        .post(_u('/api/sessions/$sessionId/choices'))
+        .post(_u('/api/sessions/$sessionId/choices'), headers: _json)
         .timeout(const Duration(seconds: 180));
     final d = jsonDecode(r.body) as Map<String, dynamic>;
     return ((d['choices'] as List?) ?? const [])
@@ -1381,7 +1880,7 @@ class ApiClient {
 
   static Future<Map<String, dynamic>> destiny(int sessionId) async {
     final r = await http
-        .post(_u('/api/sessions/$sessionId/destiny'))
+        .post(_u('/api/sessions/$sessionId/destiny'), headers: _json)
         .timeout(const Duration(seconds: 20));
     Map<String, dynamic> data;
     try {
@@ -1402,21 +1901,66 @@ class ApiClient {
           headers: _json,
           body: jsonEncode({'text': text, 'voice': voice}),
         )
-        .timeout(const Duration(seconds: 120));
+        .timeout(const Duration(seconds: 300));
     if (r.statusCode != 200) throw 'tts HTTP ${r.statusCode}';
     return r.bodyBytes;
   }
 
+  static Uri _localU(String path) => Uri.parse('${MobileMode.localUrl}$path');
+
+  /// Modo celular: baixa o pacote do PC (dados + imagens) para o banco local.
+  /// Sempre fala com o servidor local do aparelho, que acessa o PC.
+  static Future<Map<String, dynamic>> syncPullFromPc(String pcUrl) async {
+    final r = await http
+        .post(
+          _localU('/api/sync/pull'),
+          headers: _json,
+          body: jsonEncode({'pc_url': pcUrl, 'admin_key': adminKey}),
+        )
+        .timeout(const Duration(minutes: 5));
+    Map<String, dynamic> data;
+    try {
+      data = (jsonDecode(r.body) as Map).cast<String, dynamic>();
+    } catch (_) {
+      data = {};
+    }
+    if (r.statusCode >= 300) {
+      throw _detail(data, r.statusCode, 'Falha ao puxar dados do PC.');
+    }
+    return data;
+  }
+
+  /// Modo celular: envia o progresso local ao PC (o PC cria branch em conflito).
+  static Future<Map<String, dynamic>> syncPushToPc(String pcUrl) async {
+    final r = await http
+        .post(
+          _localU('/api/sync/push_to_pc'),
+          headers: _json,
+          body: jsonEncode({'pc_url': pcUrl, 'admin_key': adminKey}),
+        )
+        .timeout(const Duration(minutes: 5));
+    Map<String, dynamic> data;
+    try {
+      data = (jsonDecode(r.body) as Map).cast<String, dynamic>();
+    } catch (_) {
+      data = {};
+    }
+    if (r.statusCode >= 300) {
+      throw _detail(data, r.statusCode, 'Falha ao enviar dados ao PC.');
+    }
+    return data;
+  }
+
   static Future<Map<String, dynamic>> chapterStatus(int sessionId) async {
     final r = await http
-        .get(_u('/api/sessions/$sessionId/chapter_status'))
+        .get(_u('/api/sessions/$sessionId/chapter_status'), headers: _json)
         .timeout(const Duration(seconds: 10));
     return jsonDecode(r.body) as Map<String, dynamic>;
   }
 
   static Future<Map<String, dynamic>> sessionReport(int sessionId) async {
     final r = await http
-        .get(_u('/api/sessions/$sessionId/report'))
+        .get(_u('/api/sessions/$sessionId/report'), headers: _json)
         .timeout(const Duration(seconds: 15));
     if (r.statusCode >= 300) {
       throw _detail({}, r.statusCode, 'Falha ao carregar o relatório.');
@@ -1426,7 +1970,7 @@ class ApiClient {
 
   static Future<List<Chapter>> chapters(int sessionId) async {
     final r = await http
-        .get(_u('/api/sessions/$sessionId/chapters'))
+        .get(_u('/api/sessions/$sessionId/chapters'), headers: _json)
         .timeout(const Duration(seconds: 15));
     return ((jsonDecode(r.body) as List?) ?? const [])
         .map((e) => Chapter.fromJson(e as Map<String, dynamic>))
@@ -1446,7 +1990,7 @@ class ApiClient {
 
   static Future<List<Map<String, dynamic>>> worldFacts(int worldId) async {
     final r = await http
-        .get(_u('/api/worlds/$worldId/facts'))
+        .get(_u('/api/worlds/$worldId/facts'), headers: _json)
         .timeout(const Duration(seconds: 10));
     return (jsonDecode(r.body) as List)
         .map((e) => (e as Map).cast<String, dynamic>())
@@ -1470,27 +2014,43 @@ class ApiClient {
 
   static Future<void> deleteFact(int id) async {
     await http
-        .delete(_u('/api/facts/$id'))
+        .delete(_u('/api/facts/$id'), headers: _json)
         .timeout(const Duration(seconds: 10));
   }
 
   static Future<Map<String, dynamic>> memory(int sessionId) async {
     final r = await http
-        .get(_u('/api/sessions/$sessionId/memory'))
+        .get(_u('/api/sessions/$sessionId/memory'), headers: _json)
         .timeout(const Duration(seconds: 15));
     return jsonDecode(r.body) as Map<String, dynamic>;
   }
 
+  static Future<Map<String, dynamic>> summarizeSession(int sessionId) async {
+    final r = await http
+        .post(_u('/api/sessions/$sessionId/summarize'), headers: _json)
+        .timeout(const Duration(seconds: 300));
+    Map<String, dynamic> data;
+    try {
+      data = jsonDecode(r.body) as Map<String, dynamic>;
+    } catch (_) {
+      data = {};
+    }
+    if (r.statusCode >= 300) {
+      throw _detail(data, r.statusCode, 'Não foi possível resumir a narrativa.');
+    }
+    return data;
+  }
+
   static Future<Map<String, dynamic>> relationship(int sessionId) async {
     final r = await http
-        .get(_u('/api/sessions/$sessionId/relationship'))
+        .get(_u('/api/sessions/$sessionId/relationship'), headers: _json)
         .timeout(const Duration(seconds: 10));
     return jsonDecode(r.body) as Map<String, dynamic>;
   }
 
   static Future<Map<String, dynamic>> sheet(int sessionId) async {
     final r = await http
-        .get(_u('/api/sessions/$sessionId/sheet'))
+        .get(_u('/api/sessions/$sessionId/sheet'), headers: _json)
         .timeout(const Duration(seconds: 15));
     Map<String, dynamic> data;
     try {
@@ -1506,7 +2066,7 @@ class ApiClient {
 
   static Future<void> resetSession(int sessionId) async {
     await http
-        .post(_u('/api/sessions/$sessionId/reset'))
+        .post(_u('/api/sessions/$sessionId/reset'), headers: _json)
         .timeout(const Duration(seconds: 10));
   }
 
@@ -1521,6 +2081,7 @@ class ApiClient {
   }) async* {
     final req = http.Request('POST', _u('/api/sessions/$sessionId/chat'));
     req.headers['Content-Type'] = 'application/json';
+    if (adminKey.isNotEmpty) req.headers['X-Admin-Key'] = adminKey;
     req.body = jsonEncode({
       'message': message,
       'model': model,
@@ -1533,6 +2094,13 @@ class ApiClient {
     try {
       final res = await client.send(req).timeout(const Duration(seconds: 30));
       if (res.statusCode != 200) {
+        if (res.statusCode == 401 || res.statusCode == 403) {
+          yield ChatChunk(
+            delta:
+                '\n[Chave de administrador ausente ou inválida. Configure em Ajustes → Administração.]',
+          );
+          return;
+        }
         yield ChatChunk(delta: '\n[erro HTTP ${res.statusCode}]');
         return;
       }

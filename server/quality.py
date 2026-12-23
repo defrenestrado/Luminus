@@ -321,3 +321,27 @@ def is_duplicate(a: str, b: str, threshold: float = 0.92) -> bool:
     if left == right:
         return True
     return SequenceMatcher(None, left, right).ratio() >= threshold
+
+
+def trim_to_words(text: str, max_words: int = 350) -> str:
+    """Corte duro por palavras, sempre em fim de frase (nao parte fala)."""
+    value = (text or "").strip()
+    if not value or max_words <= 0:
+        return value
+    if len(value.split()) <= max_words:
+        return value
+    parts = re.split(r"(?<=[.!?…])\s+", value)
+    kept: list[str] = []
+    count = 0
+    for part in parts:
+        size = len(part.split())
+        if kept and count + size > max_words:
+            break
+        kept.append(part)
+        count += size
+    if count > max_words and kept:
+        words = " ".join(kept).split()[:max_words]
+        return " ".join(words).rstrip(",;:") + "…"
+    if not kept:
+        kept = [parts[0]]
+    return " ".join(kept).strip()

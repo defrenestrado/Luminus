@@ -1,16 +1,19 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' show ImageFilter;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
 import '../destiny.dart';
 import '../local_files.dart';
+import '../mobile_mode.dart';
 import '../story_text.dart';
 import '../theme.dart';
 import '../widgets/dice_roll.dart';
@@ -18,18 +21,39 @@ import '../widgets/fx.dart';
 import '../widgets/game_icon.dart';
 import '../widgets/ornate_frame.dart';
 import '../widgets/session_report.dart';
+import '../widgets/typewriter_text.dart';
+import '../widgets/scene_video_dialog.dart';
+import 'assistant_screen.dart';
+import 'cast_screen.dart';
 
 class _Msg {
   final int id;
   final String role;
   String content;
   bool streaming;
+  bool fresh;
   String? status;
   Map<String, dynamic>? resolution;
-  _Msg(this.role, this.content, {this.id = 0, this.streaming = false});
+  _Msg(
+    this.role,
+    this.content, {
+    this.id = 0,
+    this.streaming = false,
+    this.fresh = false,
+  });
 }
 
 enum _ViewMode { scene, reader, table }
+
+class _LuxTarget {
+  final String type;
+  final int id;
+  final String label;
+  final String subtitle;
+  final IconData icon;
+
+  const _LuxTarget(this.type, this.id, this.label, this.subtitle, this.icon);
+}
 
 class ChatScreen extends StatefulWidget {
   final Character character;
@@ -45,9 +69,13 @@ class _ChatScreenState extends State<ChatScreen> {
   final _input = TextEditingController();
   final _inputFocus = FocusNode();
   final _scroll = ScrollController();
+  final _vnScroll = ScrollController();
+  int _vnScrollMsgId = -1;
   final AudioPlayer _player = AudioPlayer();
   final AudioPlayer _ambient = AudioPlayer();
   final AudioPlayer _sfx = AudioPlayer();
+  final FlutterTts _nativeTts = FlutterTts();
+  bool _nativeTtsInit = false;
   bool _soundOn = true;
   List<Choice> _choices = [];
   List<CastEntry> _cast = [];
@@ -58,8 +86,11 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _openingFailed = false;
   bool _openingRequested = false;
   late String _sceneImage;
+  late String _sceneVideo;
   late String _sessionTitle;
   bool _generatingScene = false;
+  bool _generatingVideo = false;
+  bool _ttsLoading = false;
   bool _ooc = false;
   bool _autoplay = false;
   bool _worldLive = false;
@@ -70,6 +101,7 @@ class _ChatScreenState extends State<ChatScreen> {
   String _diceSeed = '';
   double _textScale = 1.0;
   bool _chaptering = false;
+  bool _summarizing = false;
   int _nr = 20;
   Map<String, int> _axes = const {
     'trust': 30,
@@ -84,6 +116,7 @@ class _ChatScreenState extends State<ChatScreen> {
   List<Chapter> _chapters = const [];
   Map<String, dynamic>? _sceneState;
   String _mood = '';
+  double _lastKeyboardInset = 0;
   Map<String, dynamic>? _pacing;
   Map<String, dynamic>? _commitments;
   List<Map<String, dynamic>>? _castFromDone;
@@ -94,6 +127,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _sceneImage = widget.session.sceneImage;
+    _sceneVideo = widget.session.sceneVideo;
     _sessionTitle = widget.session.title;
     _input.addListener(_onInputChanged);
     _boot();
@@ -112,9 +146,11 @@ class _ChatScreenState extends State<ChatScreen> {
     _input.dispose();
     _inputFocus.dispose();
     _scroll.dispose();
+    _vnScroll.dispose();
     _player.dispose();
     _ambient.dispose();
     _sfx.dispose();
+    _nativeTts.stop();
     super.dispose();
   }
 
@@ -136,7 +172,7 @@ class _ChatScreenState extends State<ChatScreen> {
         _soundOn = p.getBool('sound_on') ?? true;
         _viewMode = mode;
       });
-      if (_soundOn) _startAmbient();
+      _stopAmbient();
     }
   }
 
@@ -170,11 +206,11 @@ class _ChatScreenState extends State<ChatScreen> {
   void _armWorldTimer() {
     _cancelWorldTimer();
     if (!_worldLive || !mounted) return;
-    if (_sending || _openingLoading || _generatingScene || _chaptering) return;
+    if (_sending || _openingLoading || _generatingScene || _generatingVideo || _chaptering || _summarizing) return;
     if (_input.text.trim().isNotEmpty || _choices.isNotEmpty) return;
     _worldTimer = Timer(const Duration(seconds: 8), () {
       if (!mounted || !_worldLive) return;
-      if (_sending || _openingLoading || _generatingScene) return;
+      if (_sending || _openingLoading || _generatingScene || _generatingVideo) return;
       if (_input.text.trim().isNotEmpty || _choices.isNotEmpty) return;
       if (_chaptering) {
         _armWorldTimer();
@@ -291,22 +327,166 @@ class _ChatScreenState extends State<ChatScreen> {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
-  Future<void> _speak(String text) async {
+  int _speechGen = 0;
+
+  /// Quebra a narração em blocos de frases/parágrafos para tocar o primeiro
+  /// trecho enquanto os seguintes ainda são sintetizados.
+  List<String> _splitSpeech(String text) {
     final clean = _cleanForSpeech(text);
-    if (clean.isEmpty) return;
-    try {
-      final bytes = await ApiClient.tts(clean, voice: widget.character.voice);
-      await _player.stop();
-      await _player.play(BytesSource(bytes));
-    } catch (_) {}
+    if (clean.isEmpty) return const [];
+    final parts = <String>[];
+    String cur = '';
+    void flush() {
+      if (cur.trim().isNotEmpty) parts.add(cur.trim());
+      cur = '';
+    }
+
+    void addWords(String sentence) {
+      for (final word in sentence.split(RegExp(r'\s+'))) {
+        if (word.isEmpty) continue;
+        final limit = parts.isEmpty ? 130 : 220;
+        if (cur.isNotEmpty && cur.length + word.length + 1 > limit) flush();
+        cur = cur.isEmpty ? word : '$cur $word';
+      }
+    }
+
+    final paragraphs = clean.split(RegExp(r'\n+'));
+    for (final paragraph in paragraphs) {
+      final sentences = paragraph.split(RegExp(r'(?<=[.!?…])\s+'));
+      for (final sentence in sentences) {
+        final s = sentence.trim();
+        if (s.isEmpty) continue;
+        final limit = parts.isEmpty ? 130 : 220;
+        if (s.length > limit) {
+          addWords(s);
+        } else {
+          if (cur.isNotEmpty && cur.length + s.length + 1 > limit) flush();
+          cur = cur.isEmpty ? s : '$cur $s';
+        }
+      }
+      if (cur.isNotEmpty) flush();
+    }
+    flush();
+    return parts;
   }
 
-  Future<void> _startAmbient() async {
+  int _wavDurationMs(Uint8List bytes) {
     try {
-      await _ambient.setReleaseMode(ReleaseMode.loop);
-      await _ambient.setVolume(.16);
-      await _ambient.play(AssetSource('audio/ambient_soft.wav'));
+      if (bytes.length < 44) return 30000;
+      final bd = ByteData.sublistView(bytes);
+      var offset = 12;
+      var byteRate = 0;
+      while (offset + 8 <= bytes.length) {
+        final tag = String.fromCharCodes(bytes.sublist(offset, offset + 4));
+        final size = bd.getUint32(offset + 4, Endian.little);
+        if (tag == 'fmt ' && offset + 16 <= bytes.length) {
+          byteRate = bd.getUint32(offset + 16, Endian.little);
+        } else if (tag == 'data') {
+          if (byteRate > 0) {
+            return math.max(1500, (size / byteRate * 1000).round());
+          }
+          return 30000;
+        }
+        offset += 8 + size + (size.isOdd ? 1 : 0);
+      }
     } catch (_) {}
+    return 30000;
+  }
+
+  Future<void> _speakNative(String text, int gen) async {
+    if (mounted) setState(() => _ttsLoading = true);
+    try {
+      await _player.stop();
+      final clean = _cleanForSpeech(text);
+      if (clean.isEmpty) return;
+      if (!_nativeTtsInit) {
+        await _nativeTts.setLanguage('pt-BR');
+        await _nativeTts.setSpeechRate(0.45);
+        await _nativeTts.setPitch(1.0);
+        await _nativeTts.awaitSpeakCompletion(true);
+        _nativeTtsInit = true;
+      }
+      await _nativeTts.stop();
+      if (!mounted || gen != _speechGen) return;
+      if (_ttsLoading) setState(() => _ttsLoading = false);
+      await _nativeTts.speak(clean);
+    } catch (_) {
+      if (mounted && gen == _speechGen) {
+        _snack('Não foi possível usar a voz do aparelho.');
+      }
+    } finally {
+      if (mounted && gen == _speechGen) {
+        setState(() => _ttsLoading = false);
+      }
+    }
+  }
+
+  Future<void> _speak(String text) async {
+    final chunks = _splitSpeech(text);
+    if (chunks.isEmpty || _ttsLoading) return;
+    final gen = ++_speechGen;
+    if (MobileMode.enabled) {
+      await _speakNative(text, gen);
+      return;
+    }
+    if (mounted) setState(() => _ttsLoading = true);
+    _snack(
+      'Gerando narração... o áudio começa no primeiro trecho.',
+      duration: const Duration(seconds: 6),
+    );
+    try {
+      await _player.stop();
+      Future<Uint8List> fetchChunk(int index) =>
+          ApiClient.tts(chunks[index], voice: widget.character.voice);
+      // Mantém até 2 blocos em voo: com o pool oportunidades de GPU, um
+      // worker sintetiza o próximo enquanto o outro toca.
+      const prefetch = 2;
+      final pending = <Future<Uint8List>>[];
+      var nextIndex = 0;
+      void fill() {
+        while (pending.length < prefetch && nextIndex < chunks.length) {
+          pending.add(fetchChunk(nextIndex++));
+        }
+      }
+
+      fill();
+      try {
+        for (var i = 0; i < chunks.length; i++) {
+          final bytes = await pending.removeAt(0);
+          fill();
+          if (!mounted || gen != _speechGen) return;
+          final finished = _player.onPlayerComplete.first;
+          await _player.play(BytesSource(bytes, mimeType: 'audio/wav'));
+          // Libera o efeito máquina de escrever junto com o início da voz.
+          if (mounted && _ttsLoading) {
+            setState(() => _ttsLoading = false);
+          }
+          try {
+            await finished.timeout(
+              Duration(milliseconds: _wavDurationMs(bytes) + 10000),
+            );
+          } catch (_) {}
+          if (!mounted || gen != _speechGen) return;
+        }
+      } finally {
+        // Se a fala foi cancelada, evita erros não tratados dos prefetches.
+        for (final f in pending) {
+          f.catchError((_) => Uint8List(0));
+        }
+      }
+    } catch (e) {
+      if (mounted && gen == _speechGen) {
+        _snack(
+          e is String
+              ? e
+              : 'Não foi possível gerar a voz agora. Tente novamente em instantes.',
+        );
+      }
+    } finally {
+      if (mounted && gen == _speechGen) {
+        setState(() => _ttsLoading = false);
+      }
+    }
   }
 
   Future<void> _stopAmbient() async {
@@ -330,11 +510,7 @@ class _ChatScreenState extends State<ChatScreen> {
     await prefs.setBool('sound_on', value);
     if (!mounted) return;
     setState(() => _soundOn = value);
-    if (value) {
-      _startAmbient();
-    } else {
-      _stopAmbient();
-    }
+    if (!value) _stopAmbient();
   }
 
   Future<void> _load() async {
@@ -517,7 +693,11 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _generateScene() async {
-    if (_generatingScene) return;
+    if (_generatingScene || _generatingVideo) return;
+    if (MobileMode.enabled) {
+      _snack('Imagem e vídeo de cena ficam no PC. Use o modo PC para gerar.');
+      return;
+    }
     setState(() => _generatingScene = true);
     try {
       final d = await ApiClient.generateScene(widget.session.id);
@@ -532,6 +712,42 @@ class _ChatScreenState extends State<ChatScreen> {
     } finally {
       if (mounted) setState(() => _generatingScene = false);
     }
+  }
+
+  Future<void> _generateVideo({bool useSceneImage = false}) async {
+    if (_generatingVideo || _generatingScene) return;
+    if (MobileMode.enabled) {
+      _snack('Vídeo de cena fica no PC. Use o modo PC para gerar.');
+      return;
+    }
+    setState(() => _generatingVideo = true);
+    try {
+      final d = await ApiClient.generateVideo(
+        widget.session.id,
+        useSceneImage: useSceneImage,
+      );
+      final url = (d['url'] ?? '').toString();
+      if (url.isEmpty) throw 'A API não retornou o vídeo.';
+      if (!mounted) return;
+      setState(() => _sceneVideo = url);
+      final secs = (d['seconds'] as num?)?.toStringAsFixed(1) ?? '5';
+      _snack('Vídeo de $secs s pronto.');
+      await _showSceneVideo();
+    } catch (e) {
+      if (mounted) _snack(e is String ? e : ApiClient.friendly(e));
+    } finally {
+      if (mounted) setState(() => _generatingVideo = false);
+    }
+  }
+
+  Future<void> _showSceneVideo() async {
+    final url = _sceneVideo.trim();
+    if (url.isEmpty || !mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: .78),
+      builder: (_) => SceneVideoDialog(url: ApiClient.mediaUrl(url)),
+    );
   }
 
   Future<void> _loadRelationship() async {
@@ -736,9 +952,7 @@ class _ChatScreenState extends State<ChatScreen> {
                               height: 1.35,
                             ),
                           ),
-                        if ((protagonist['avatar'] ?? '')
-                            .toString()
-                            .isEmpty)
+                        if ((protagonist['avatar'] ?? '').toString().isEmpty)
                           TextButton.icon(
                             onPressed: () {
                               Navigator.pop(sheetContext);
@@ -895,6 +1109,159 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
           ],
         ),
+      ),
+    );
+  }
+
+  Future<void> _showStory() async {
+    final sid = widget.session.id;
+    Map<String, dynamic> data;
+    try {
+      data = await ApiClient.storyState(sid);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(ApiClient.friendly(e))));
+      return;
+    }
+    if (!mounted) return;
+    final state = (data['state'] as Map?)?.cast<String, dynamic>() ?? {};
+    final pick = (data['pick'] as Map?)?.cast<String, dynamic>() ?? {};
+    final conf = (state['conf'] as Map?)?.cast<String, dynamic>() ?? {};
+    final sceneId = pick['scene_id'] as String?;
+    const levelNames = {-1: 'Recaída', 0: 'Fria', 1: 'Tensa', 2: 'Aberta'};
+    final level = (pick['level'] as num?)?.toInt();
+    final active = (state['active'] as Map?)?.cast<String, dynamic>();
+    await showModalBottomSheet(
+      context: context,
+      backgroundColor: kSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'História',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Capítulo ${state['cap'] ?? 1} · rota ${state['route'] ?? 'aberta'}',
+                style: const TextStyle(color: kMuted, fontSize: 12),
+              ),
+              const SizedBox(height: 14),
+              _storyBar('Lumi', conf['L'] ?? 0, 10, kPrimary),
+              _storyBar('Cinnamon', conf['C'] ?? 0, 10, kAccent),
+              _storyBar(
+                'Tratamento',
+                ((state['trato'] ?? 0) as num) + 3,
+                6,
+                kPrimary,
+              ),
+              _storyBar('Suspeita', state['suspeita'] ?? 0, 6, kDanger),
+              _storyBar('Dissonância', state['dissonancia'] ?? 0, 15, kDanger),
+              _storyBar('Apagamento', state['apagamento'] ?? 0, 10, kAccent),
+              const Divider(height: 28),
+              const Text(
+                'Cena especial do capítulo',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              if (active != null)
+                Text(
+                  'Em curso: ${active['scene']}',
+                  style: const TextStyle(color: kAccent, fontSize: 12.5),
+                )
+              else if (sceneId == null)
+                const Text(
+                  'Nenhuma cena elegível agora. Avance a história ou mude o '
+                  'capítulo no servidor.',
+                  style: TextStyle(color: kMuted, fontSize: 12.5, height: 1.4),
+                )
+              else ...[
+                Text(
+                  '$sceneId · ${pick['title'] ?? ''} · '
+                  '${levelNames[level] ?? 'Fria'}',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${pick['reason'] ?? ''}',
+                  style: const TextStyle(color: kMuted, fontSize: 11.5),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${pick['variant'] ?? ''}',
+                  style: const TextStyle(fontSize: 13, height: 1.45),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () async {
+                    try {
+                      await ApiClient.prepareStoryScene(sid, sceneId: sceneId);
+                      if (!ctx.mounted) return;
+                      Navigator.pop(ctx);
+                      _snack(
+                        'Cena preparada — o Narrador conduz no próximo '
+                        'turno.',
+                      );
+                    } catch (e) {
+                      if (!ctx.mounted) return;
+                      _snack(ApiClient.friendly(e));
+                    }
+                  },
+                  icon: const Icon(Icons.theater_comedy_outlined, size: 18),
+                  label: const Text('Preparar cena'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _storyBar(String label, Object value, num max, Color color) {
+    final v = (value as num).toDouble().clamp(0, max).toDouble();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 92,
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: (v / max).toDouble(),
+                minHeight: 7,
+                backgroundColor: kSurface2,
+                color: color,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '${v.toInt()}/$max',
+            style: const TextStyle(color: kMuted, fontSize: 11),
+          ),
+        ],
       ),
     );
   }
@@ -1227,7 +1594,7 @@ class _ChatScreenState extends State<ChatScreen> {
     bool regen = false,
     _Msg? userBubble,
   }) async {
-    final reply = _Msg('assistant', '', streaming: true);
+    final reply = _Msg('assistant', '', streaming: true, fresh: true);
     _cancelWorldTimer();
     setState(() {
       if (userBubble != null) _msgs.add(userBubble);
@@ -1463,20 +1830,33 @@ class _ChatScreenState extends State<ChatScreen> {
               _chaptering = false;
             });
             await _showChapterRecap(chapter);
+          } else if (mounted) {
+            await _loadChapters();
+          }
+        } catch (e) {
+          debugPrint('[chapters] criação falhou: $e');
+          if (mounted) {
+            _snack(
+              'O servidor vai tentar criar o capítulo em segundo plano.',
+            );
           }
         } finally {
           if (mounted) setState(() => _chaptering = false);
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[chapters] status falhou: $e');
+    }
     _armWorldTimer();
   }
 
   Future<void> _sendText(String text, {bool ooc = false}) async {
+    if (_sending) return;
     if (text.isEmpty ||
         _sending ||
         _openingLoading ||
         _generatingScene ||
+        _generatingVideo ||
         _chaptering) {
       return;
     }
@@ -1488,8 +1868,9 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _send() async {
+    if (_sending) return;
     final text = _input.text.trim();
-    if (text.isEmpty || _sending || _openingLoading || _generatingScene) return;
+    if (text.isEmpty || _sending || _openingLoading || _generatingScene || _generatingVideo) return;
     _input.clear();
     final ooc = _ooc;
     if (ooc) setState(() => _ooc = false);
@@ -1503,7 +1884,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _continueScene() async {
-    if (_sending || _openingLoading || _generatingScene || _chaptering) return;
+    if (_sending || _openingLoading || _generatingScene || _generatingVideo || _chaptering || _summarizing) return;
     await _streamReply(continueScene: true);
   }
 
@@ -1584,10 +1965,15 @@ class _ChatScreenState extends State<ChatScreen> {
     return ok == true;
   }
 
-  void _snack(String text, {SnackBarAction? action}) {
+  void _snack(
+    String text, {
+    SnackBarAction? action,
+    Duration duration = const Duration(seconds: 4),
+  }) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(text), action: action));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(text), action: action, duration: duration),
+    );
   }
 
   Future<void> _copy(_Msg m) async {
@@ -1834,6 +2220,112 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  Future<void> _openLuxileMenu() async {
+    final targets = <_LuxTarget>[
+      _LuxTarget(
+        'character',
+        widget.character.id,
+        widget.character.name,
+        'NPC principal',
+        Icons.person_outline,
+      ),
+    ];
+    for (final m in _cast) {
+      if (m.character.id == widget.character.id) continue;
+      targets.add(
+        _LuxTarget(
+          'character',
+          m.character.id,
+          m.character.name,
+          'NPC do elenco',
+          Icons.people_outline,
+        ),
+      );
+    }
+    final storyId = widget.session.storyId;
+    if (storyId != null) {
+      targets.add(
+        _LuxTarget(
+          'story',
+          storyId,
+          _sessionTitle,
+          'História',
+          Icons.menu_book_outlined,
+        ),
+      );
+    }
+    targets.add(
+      _LuxTarget(
+        'session',
+        widget.session.id,
+        _sessionTitle,
+        'Sessão atual',
+        Icons.forum_outlined,
+      ),
+    );
+    final picked = await showModalBottomSheet<_LuxTarget>(
+      context: context,
+      backgroundColor: kSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetCtx).height * .72,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(
+                  color: kBorder,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              const ListTile(
+                leading: Icon(Icons.auto_awesome, color: kAccent),
+                title: Text('Conversar com a Luxile'),
+                subtitle: Text('escolha sobre o que falar'),
+              ),
+              const Divider(height: 1),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final t in targets)
+                      ListTile(
+                        leading: Icon(t.icon, size: 20, color: kAccent),
+                        title: Text(
+                          t.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(t.subtitle),
+                        trailing: const Icon(Icons.chevron_right, size: 18),
+                        onTap: () => Navigator.pop(sheetCtx, t),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    await openLuxile(
+      context,
+      contextType: picked.type,
+      contextId: picked.id,
+      contextLabel: picked.label,
+    );
+  }
+
   Future<void> _showComposerMenu() async {
     await showModalBottomSheet(
       context: context,
@@ -1861,6 +2353,15 @@ class _ChatScreenState extends State<ChatScreen> {
               onTap: () {
                 Navigator.pop(context);
                 _continueScene();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.auto_awesome, color: kAccent),
+              title: const Text('Conversar com a Luxile'),
+              subtitle: const Text('sobre um NPC, a história ou a sessão'),
+              onTap: () {
+                Navigator.pop(context);
+                _openLuxileMenu();
               },
             ),
             ListTile(
@@ -1982,11 +2483,24 @@ class _ChatScreenState extends State<ChatScreen> {
             ListTile(
               leading: const Icon(Icons.auto_stories_outlined),
               title: const Text('Memória'),
-              subtitle: const Text('recap e capítulos'),
+              subtitle: const Text('recap, resumo e capítulos'),
               onTap: () {
                 Navigator.pop(context);
                 _showMemory();
               },
+            ),
+            ListTile(
+              leading: const Icon(Icons.compress),
+              title: Text(
+                _summarizing ? 'Resumindo narrativa...' : 'Resumir narrativa',
+              ),
+              subtitle: const Text('economiza tokens: comprime o histórico'),
+              onTap: _summarizing
+                  ? null
+                  : () {
+                      Navigator.pop(context);
+                      _summarizeNarrative();
+                    },
             ),
             ListTile(
               leading: const Icon(Icons.public),
@@ -2007,6 +2521,45 @@ class _ChatScreenState extends State<ChatScreen> {
                 _generateScene();
               },
             ),
+            ListTile(
+              leading: const Icon(Icons.movie_creation_outlined, color: kAccent),
+              title: Text(
+                _generatingVideo
+                    ? 'Gerando vídeo HD (5s)...'
+                    : 'Gerar vídeo HD (5s)',
+              ),
+              subtitle: const Text(
+                'keyframe em alta qualidade + animação (mais demorado)',
+              ),
+              onTap: () {
+                Navigator.pop(context);
+                if (!_generatingVideo) _generateVideo();
+              },
+            ),
+            if (_sceneImage.trim().isNotEmpty)
+              ListTile(
+                leading: const Icon(Icons.auto_awesome_motion, color: kAccent),
+                title: const Text('Animar imagem da cena (5s)'),
+                subtitle: const Text(
+                  'usa a imagem atual como base (mais fiel à ilustração)',
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  if (!_generatingVideo) {
+                    _generateVideo(useSceneImage: true);
+                  }
+                },
+              ),
+            if (_sceneVideo.trim().isNotEmpty)
+              ListTile(
+                leading: const Icon(Icons.play_circle_outline, color: kAccent),
+                title: const Text('Ver último vídeo'),
+                subtitle: const Text('reabrir o vídeo da cena'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _showSceneVideo();
+                },
+              ),
             ListTile(
               leading: Icon(_soundOn ? Icons.music_note : Icons.music_off),
               title: Text(_soundOn ? 'Som: ON' : 'Som: OFF'),
@@ -3463,9 +4016,51 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  Future<void> _summarizeNarrative() async {
+    if (_summarizing) return;
+    setState(() => _summarizing = true);
+    _snack('Resumindo a narrativa para economizar tokens...');
+    try {
+      final res = await ApiClient.summarizeSession(widget.session.id);
+      if (!mounted) return;
+      final summary = (res['summary'] ?? '').toString().trim();
+      final count = (res['messages_summarized'] as num?)?.toInt() ?? 0;
+      if (summary.isEmpty) {
+        _snack('Não há nada novo para resumir.');
+        return;
+      }
+      await showDialog<void>(
+        context: context,
+        builder: (_) => AlertDialog(
+          backgroundColor: kSurface,
+          title: const Text('Narrativa resumida'),
+          content: SingleChildScrollView(
+            child: Text(
+              count > 0
+                  ? '$summary\n\n($count mensagens comprimidas; o próximo turno já usa o resumo.)'
+                  : '$summary\n\n(Nada novo desde o último resumo.)',
+              style: const TextStyle(height: 1.5, fontSize: 14),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Continuar'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (mounted) _snack(ApiClient.friendly(e));
+    } finally {
+      if (mounted) setState(() => _summarizing = false);
+    }
+  }
+
   Future<void> _showMemory() async {
     try {
       final m = await ApiClient.memory(widget.session.id);
+      final summary = (m['summary'] ?? '') as String;
       final recap = (m['recap'] ?? '') as String;
       final chapters = ((m['chapters'] as List?) ?? const [])
           .map((e) => Chapter.fromJson(e as Map<String, dynamic>))
@@ -3495,7 +4090,38 @@ class _ChatScreenState extends State<ChatScreen> {
                 'O que o mundo lembra desta história.',
                 style: TextStyle(color: kMuted, fontSize: 12),
               ),
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                onPressed: _summarizing
+                    ? null
+                    : () {
+                        Navigator.pop(context);
+                        _summarizeNarrative();
+                      },
+                icon: const Icon(Icons.compress),
+                label: const Text('Resumir narrativa (economizar tokens)'),
+              ),
               const SizedBox(height: 16),
+              if (summary.isNotEmpty) ...[
+                const Text(
+                  'Resumo da narrativa',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: kSurface2,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: kBorder),
+                  ),
+                  child: Text(
+                    summary,
+                    style: const TextStyle(height: 1.5, fontSize: 13.5),
+                  ),
+                ),
+                const SizedBox(height: 18),
+              ],
               if (recap.isNotEmpty) ...[
                 const Text(
                   'Recap',
@@ -3795,10 +4421,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 _bubbleBody(m, false),
                 if (m.resolution != null) ...[
                   const SizedBox(height: 6),
-                  _diceReceipt(
-                    m.resolution!,
-                    allowDestiny: _canUseDestiny(m),
-                  ),
+                  _diceReceipt(m.resolution!, allowDestiny: _canUseDestiny(m)),
                 ],
                 if (!m.streaming && m.content.trim().isNotEmpty)
                   Row(
@@ -3928,12 +4551,36 @@ class _ChatScreenState extends State<ChatScreen> {
                     const SizedBox(width: 2),
                     IconButton(
                       visualDensity: VisualDensity.compact,
+                      tooltip: _generatingVideo
+                          ? 'Gerando vídeo HD...'
+                          : (_sceneVideo.isEmpty
+                                ? 'Gerar vídeo HD (5s)'
+                                : 'Gerar outro vídeo HD (5s)'),
+                      onPressed: (_generatingVideo || _generatingScene)
+                          ? null
+                          : _generateVideo,
+                      icon: _generatingVideo
+                          ? const SizedBox(
+                              width: 15,
+                              height: 15,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(
+                              Icons.movie_creation_outlined,
+                              size: 17,
+                              color: kAccent,
+                            ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
                       tooltip: _generatingScene
                           ? 'Pintando...'
                           : (_sceneImage.isEmpty
                                 ? 'Ilustrar cena'
                                 : 'Gerar outra cena'),
-                      onPressed: _generatingScene ? null : _generateScene,
+                      onPressed: (_generatingScene || _generatingVideo)
+                          ? null
+                          : _generateScene,
                       icon: _generatingScene
                           ? const SizedBox(
                               width: 15,
@@ -3961,6 +4608,32 @@ class _ChatScreenState extends State<ChatScreen> {
                     height: 1.3,
                   ),
                 ),
+                if (_sceneVideo.trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: _showSceneVideo,
+                      icon: const Icon(
+                        Icons.play_circle_outline,
+                        size: 17,
+                        color: kAccent,
+                      ),
+                      label: const Text('Ver vídeo da cena'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: kAccent,
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        side: BorderSide(
+                          color: kAccent.withValues(alpha: .45),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 if (_protagonist != null) ...[
                   const SizedBox(height: 5),
                   Row(
@@ -4274,10 +4947,16 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          StoryText(
+          TypewriterText(
+            key: ValueKey(m),
             text: m.content,
             streaming: m.streaming,
+            animate: m.fresh,
+            paused: _autoplay && _ttsLoading,
             style: storyStyle(size: 16.5 * _textScale, height: 1.66),
+            onDone: () {
+              if (mounted && m.fresh) setState(() => m.fresh = false);
+            },
           ),
           if (m.resolution != null) ...[
             const SizedBox(height: 10),
@@ -4373,10 +5052,7 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           if (sources.isNotEmpty) ...[
             const SizedBox(height: 4),
-            Text(
-              sources,
-              style: const TextStyle(color: kMuted, fontSize: 10),
-            ),
+            Text(sources, style: const TextStyle(color: kMuted, fontSize: 10)),
           ],
           if (isDestiny) ...[
             const SizedBox(height: 4),
@@ -4689,24 +5365,185 @@ class _ChatScreenState extends State<ChatScreen> {
   String? _portraitFor(Character c) {
     if (c.portraits.isEmpty) return null;
     final mood = _mood.toLowerCase();
-    var key = 'neutral';
-    if (mood.contains('tens') ||
-        mood.contains('raiv') ||
-        mood.contains('medo') ||
-        mood.contains('irrit') ||
-        mood.contains('hostil') ||
-        mood.contains('frio') ||
-        mood.contains('desconf')) {
-      key = 'tense';
-    } else if (mood.contains('sorr') ||
+    final candidates = <String>[];
+
+    void addAll(List<String> keys) {
+      for (final k in keys) {
+        if (!candidates.contains(k)) candidates.add(k);
+      }
+    }
+
+    // Ordem importa: emoções mais específicas primeiro.
+    if (mood.contains('chora') ||
+        mood.contains('lágrima') ||
+        mood.contains('lagrima') ||
+        mood.contains('soluç') ||
+        mood.contains('sorriu') && mood.contains('lágrim')) {
+      addAll(['crying', 'sad']);
+    }
+    if (mood.contains('trist') ||
+        mood.contains('melanc') ||
+        mood.contains('mago') ||
+        mood.contains('sofr') ||
+        mood.contains('pesar') ||
+        mood.contains('luto') ||
+        mood.contains('deprim') ||
+        mood.contains('tristeza')) {
+      addAll(['sad', 'crying', 'tense']);
+    }
+    if (mood.contains('rind') ||
+        mood.contains('risada') ||
+        mood.contains('gargalh') ||
+        mood.contains('achou graça') ||
+        mood.contains('achou graca')) {
+      addAll(['laughing', 'happy', 'smile']);
+    }
+    if (mood.contains('feliz') ||
         mood.contains('alegr') ||
-        mood.contains('feliz') ||
+        mood.contains('content') ||
+        mood.contains('empolg') ||
+        mood.contains('animad') ||
+        mood.contains('animada') ||
+        mood.contains('bom humor') ||
+        mood.contains('risonh') ||
+        mood.contains('alivi')) {
+      addAll(['happy', 'smile', 'laughing']);
+    }
+    if (mood.contains('sorr') ||
         mood.contains('carinho') ||
         mood.contains('calor') ||
-        mood.contains('afetu')) {
-      key = 'smile';
+        mood.contains('afetu') ||
+        mood.contains('gentil') ||
+        mood.contains('meig')) {
+      addAll(['smile', 'happy', 'embarrassed']);
     }
-    return c.portraits[key] ?? c.portraits['neutral'];
+    if (mood.contains('raiv') ||
+        mood.contains('fúria') ||
+        mood.contains('furia') ||
+        mood.contains('furios') ||
+        mood.contains('irrit') ||
+        mood.contains('ódio') ||
+        mood.contains('odio') ||
+        mood.contains('hostil') ||
+        mood.contains('brav') ||
+        mood.contains('zangad')) {
+      addAll(['angry', 'tense', 'furious']);
+    }
+    if (mood.contains('tens') ||
+        mood.contains('sério') ||
+        mood.contains('serio') ||
+        mood.contains('frio') ||
+        mood.contains('severo') ||
+        mood.contains('ameaç') ||
+        mood.contains('ameac') ||
+        mood.contains('alerta') ||
+        mood.contains('cautel')) {
+      addAll(['tense', 'angry', 'serious']);
+    }
+    if (mood.contains('medo') ||
+        mood.contains('assust') ||
+        mood.contains('receio') ||
+        mood.contains('temor') ||
+        mood.contains('pânico') ||
+        mood.contains('panico') ||
+        mood.contains('nervos') ||
+        mood.contains('ansios') ||
+        mood.contains('preocup')) {
+      addAll(['afraid', 'tense', 'worried']);
+    }
+    if (mood.contains('surpres') ||
+        mood.contains('chocad') ||
+        mood.contains('espant') ||
+        mood.contains('impression') ||
+        mood.contains('sobressalt')) {
+      addAll(['surprised', 'confused']);
+    }
+    if (mood.contains('confus') ||
+        mood.contains('dúvida') ||
+        mood.contains('duvida') ||
+        mood.contains('incert') ||
+        mood.contains('perdid')) {
+      addAll(['confused', 'thinking', 'surprised']);
+    }
+    if (mood.contains('pensativ') ||
+        mood.contains('pensando') ||
+        mood.contains('reflex') ||
+        mood.contains('calcul') ||
+        mood.contains('analis') ||
+        mood.contains('concentrad')) {
+      addAll(['thinking', 'confused']);
+    }
+    if (mood.contains('envergonh') ||
+        mood.contains('vergonh') ||
+        mood.contains('corad') ||
+        mood.contains('ruboriz') ||
+        mood.contains('timidez') ||
+        mood.contains('sem graça') ||
+        mood.contains('sem graca')) {
+      addAll(['embarrassed', 'flustered', 'smile']);
+    }
+    if (mood.contains('deboche') ||
+        mood.contains('zomb') ||
+        mood.contains('ironi') ||
+        mood.contains('malicios') ||
+        mood.contains('provoc') ||
+        mood.contains('sarcas') ||
+        mood.contains('cinic') ||
+        mood.contains('flert') ||
+        mood.contains('sedutor') ||
+        mood.contains('confiante') ||
+        mood.contains('convencid') ||
+        mood.contains('triunfant') ||
+        mood.contains('orgulhos')) {
+      addAll(['smug', 'teasing', 'smile']);
+    }
+    if (mood.contains('determin') ||
+        mood.contains('decidid') ||
+        mood.contains('resolut') ||
+        mood.contains('firm') ||
+        mood.contains('coragem') ||
+        mood.contains('destemid') ||
+        mood.contains('proteg')) {
+      addAll(['determined', 'tense']);
+    }
+    if (mood.contains('desconf') ||
+        mood.contains('suspeit') ||
+        mood.contains('céti') ||
+        mood.contains('ceti')) {
+      addAll(['suspicious', 'thinking', 'tense']);
+    }
+    if (mood.contains('cansad') ||
+        mood.contains('exaust') ||
+        mood.contains('fatig') ||
+        mood.contains('sonolent') ||
+        mood.contains('esgotad')) {
+      addAll(['tired', 'sad']);
+    }
+    if (mood.contains('rez') || mood.contains('orand') || mood.contains('prece')) {
+      addAll(['praying', 'thinking', 'smile']);
+    }
+    // Sinônimos/variações de chaves entre personagens.
+    const aliases = <String, List<String>>{
+      'furious': ['angry', 'tense'],
+      'serious': ['tense', 'angry'],
+      'worried': ['afraid', 'tense'],
+      'flustered': ['embarrassed', 'smile'],
+      'teasing': ['smug', 'smile'],
+      'frightened': ['afraid', 'tense'],
+    };
+    final expanded = <String>[];
+    for (final k in candidates) {
+      if (!expanded.contains(k)) expanded.add(k);
+      for (final a in aliases[k] ?? const <String>[]) {
+        if (!expanded.contains(a)) expanded.add(a);
+      }
+    }
+    expanded.add('neutral');
+    for (final key in expanded) {
+      final url = c.portraits[key];
+      if (url != null && url.isNotEmpty) return url;
+    }
+    return c.portraits['neutral'];
   }
 
   Widget _vnStage() {
@@ -4716,30 +5553,56 @@ class _ChatScreenState extends State<ChatScreen> {
     if (_openingLoading) return _openingSplash();
     if (_msgs.isEmpty) return _emptyChat();
     final last = _lastAssistant();
-    final c = widget.character;
-    final portrait = _portraitFor(c);
+    final text = last?.content.trim() ?? '';
+    final present = _presentCharacters();
+    final speaker = _speakerFor(text, present);
+    final speakerChar = present
+        .where((c) => c.name == speaker)
+        .cast<Character?>()
+        .firstWhere((c) => true, orElse: () => null);
+    final featured = speakerChar ?? (present.isNotEmpty ? present.first : null);
+    final lastId = last?.id ?? -1;
+    if (lastId != _vnScrollMsgId) {
+      _vnScrollMsgId = lastId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_vnScroll.hasClients) _vnScroll.jumpTo(0);
+      });
+    } else if (last?.streaming == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_vnScroll.hasClients) {
+          _vnScroll.jumpTo(_vnScroll.position.maxScrollExtent);
+        }
+      });
+    }
     return Stack(
       fit: StackFit.expand,
       children: [
-        _backdrop(_sceneImage.trim().isNotEmpty ? _sceneImage : c.avatar),
-        const Positioned.fill(child: EmberField(count: 16)),
-        Positioned(top: 10, left: 12, right: 12, child: _memoryStrip()),
-        if (portrait != null)
-          Positioned(
-            right: 8,
-            bottom: 200,
-            child: IgnorePointer(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: Image.network(
-                  ApiClient.mediaUrl(portrait),
-                  height: 310,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                ),
+        if (_sceneImage.trim().isNotEmpty)
+          _backdrop(_sceneImage)
+        else
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF1B1636), kBg],
               ),
             ),
           ),
+        const Positioned.fill(child: EmberField(count: 16)),
+        if (featured != null)
+          Positioned(
+            top: 52,
+            left: 20,
+            right: 20,
+            bottom: 150,
+            child: _vnPortrait(
+              featured,
+              speaking: true,
+              isMain: featured.id == widget.character.id,
+            ),
+          ),
+        Positioned(top: 10, left: 12, right: 12, child: _memoryStrip()),
         Positioned(
           left: 12,
           right: 12,
@@ -4753,34 +5616,70 @@ class _ChatScreenState extends State<ChatScreen> {
                   children: [
                     LuminusAvatar(
                       radius: 12,
-                      url: c.avatar,
-                      letter: c.name.isNotEmpty ? c.name[0] : '?',
+                      url: speakerChar?.avatar ?? '',
+                      letter: speaker.isNotEmpty ? speaker[0] : '?',
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        c.name,
+                        speaker,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
+                          color: kAccent,
                         ),
                       ),
                     ),
+                    if (_ttsLoading)
+                      const Padding(
+                        padding: EdgeInsets.only(right: 6),
+                        child: SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
                     if (last?.streaming == true) const _TypingDots(),
                   ],
                 ),
                 const SizedBox(height: 10),
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 216),
-                  child: SingleChildScrollView(
-                    child: StoryText(
-                      text: (last?.content.trim().isNotEmpty ?? false)
-                          ? last!.content
-                          : 'A cena está em silêncio. Continue para ver o que acontece.',
-                      style: storyStyle(size: 15.5 * _textScale, height: 1.6),
-                      streaming: last?.streaming ?? false,
+                  constraints: const BoxConstraints(maxHeight: 210),
+                  child: Scrollbar(
+                    controller: _vnScroll,
+                    thumbVisibility: true,
+                    child: SingleChildScrollView(
+                      controller: _vnScroll,
+                      padding: const EdgeInsets.only(right: 8, top: 2, bottom: 2),
+                      child: (last != null && text.isNotEmpty)
+                          ? TypewriterText(
+                              key: ValueKey(last),
+                              text: text,
+                              animate: last.fresh,
+                              paused: _autoplay && _ttsLoading,
+                              style: storyStyle(
+                                size: 15.5 * _textScale,
+                                height: 1.6,
+                              ),
+                              streaming: last.streaming,
+                              onDone: () {
+                                if (mounted && last.fresh) {
+                                  setState(() => last.fresh = false);
+                                }
+                              },
+                            )
+                          : StoryText(
+                              text:
+                                  'A cena está em silêncio. Continue para ver o que '
+                                  'acontece.',
+                              style: storyStyle(
+                                size: 15.5 * _textScale,
+                                height: 1.6,
+                              ),
+                              streaming: false,
+                            ),
                     ),
                   ),
                 ),
@@ -4792,12 +5691,64 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  List<Character> _presentCharacters() {
+    final out = <Character>[widget.character];
+    for (final m in _cast) {
+      if (m.character.id == widget.character.id) continue;
+      if (_isPresent(m.character.name)) out.add(m.character);
+    }
+    return out;
+  }
+
+  String _speakerFor(String text, List<Character> present) {
+    if (text.trim().isEmpty) return widget.character.name;
+    for (final c in present) {
+      final first = c.name.trim().split(RegExp(r'\s+')).first;
+      if (first.length < 3) continue;
+      final quoted = RegExp('(^|\\n)\\s*${RegExp.escape(first)}\\s*[:\\-—]');
+      if (quoted.hasMatch(text)) return c.name;
+    }
+    for (final c in present) {
+      final first = c.name.trim().split(RegExp(r'\s+')).first;
+      if (first.length >= 3 && text.contains(first)) return c.name;
+    }
+    return 'Narração';
+  }
+
+  Widget _vnPortrait(
+    Character c, {
+    required bool speaking,
+    bool isMain = false,
+  }) {
+    final url = _portraitFor(c) ?? (c.avatar.isNotEmpty ? c.avatar : null);
+    if (url == null) return const SizedBox.shrink();
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 260),
+      opacity: speaking ? 1 : .6,
+      child: AnimatedScale(
+        duration: const Duration(milliseconds: 260),
+        scale: speaking ? 1 : .95,
+        alignment: Alignment.bottomCenter,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: Image.network(
+            ApiClient.mediaUrl(url),
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _choicesBar() {
     if (_sending ||
         _chaptering ||
+        _summarizing ||
         _openingLoading ||
         _openingFailed ||
-        _generatingScene) {
+        _generatingScene ||
+        _generatingVideo) {
       return const SizedBox.shrink();
     }
     if (_loadingChoices) {
@@ -5046,6 +5997,12 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  double _rawKeyboardInset(BuildContext context) {
+    final view = View.maybeOf(context);
+    if (view == null) return MediaQuery.viewInsetsOf(context).bottom;
+    return MediaQueryData.fromView(view).viewInsets.bottom;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.character;
@@ -5053,9 +6010,26 @@ class _ChatScreenState extends State<ChatScreen> {
     final subtitle = _chapterCount > 0
         ? '$baseTitle • Capítulo $_chapterCount'
         : baseTitle;
+    final kbInset = _rawKeyboardInset(context);
+    final keyboardOpen = kbInset > 80;
+    if (kbInset != _lastKeyboardInset) {
+      _lastKeyboardInset = kbInset;
+      if (keyboardOpen) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_scroll.hasClients) {
+            _scroll.animateTo(
+              _scroll.position.maxScrollExtent + 80,
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+            );
+          }
+        });
+      }
+    }
     return LuminusBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        resizeToAvoidBottomInset: true,
         appBar: AppBar(
           title: Row(
             children: [
@@ -5091,6 +6065,29 @@ class _ChatScreenState extends State<ChatScreen> {
             ],
           ),
           actions: [
+            IconButton(
+              tooltip: 'Elenco',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => CastScreen(
+                    sessionId: widget.session.id,
+                    title: 'Elenco — ${widget.character.name}',
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.groups_outlined, color: kAccent, size: 20),
+            ),
+            IconButton(
+              tooltip: 'História',
+              visualDensity: VisualDensity.compact,
+              onPressed: _showStory,
+              icon: const Icon(
+                Icons.movie_filter_outlined,
+                color: kAccent,
+                size: 20,
+              ),
+            ),
             IconButton(
               tooltip: 'Modo de leitura',
               visualDensity: VisualDensity.compact,
@@ -5144,6 +6141,7 @@ class _ChatScreenState extends State<ChatScreen> {
               color: kSurface2,
               onSelected: (v) {
                 if (v == 'view') _pickViewMode();
+                if (v == 'luxile') _openLuxileMenu();
                 if (v == 'journal') _showJournal();
                 if (v == 'branches') _showBranchTree();
                 if (v == 'codex') _showCodex();
@@ -5159,6 +6157,8 @@ class _ChatScreenState extends State<ChatScreen> {
                 if (v == 'lore') _showLore();
                 if (v == 'voices') _showVoices();
                 if (v == 'scene') _generateScene();
+                if (v == 'video') _generateVideo();
+                if (v == 'video_scene') _generateVideo(useSceneImage: true);
                 if (v == 'narration') _toggleAutoplay();
                 if (v == 'sound') _toggleSound();
                 if (v == 'copy') _copyStory();
@@ -5178,6 +6178,14 @@ class _ChatScreenState extends State<ChatScreen> {
                       color: kAccent,
                     ),
                     title: Text('Modo: ${_viewModeLabel(_viewMode)}'),
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'luxile',
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.auto_awesome, color: kAccent),
+                    title: Text('Conversar com a Luxile'),
                   ),
                 ),
                 const PopupMenuItem(
@@ -5320,6 +6328,23 @@ class _ChatScreenState extends State<ChatScreen> {
                     title: Text('Ilustrar cena'),
                   ),
                 ),
+                const PopupMenuItem(
+                  value: 'video',
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.movie_creation_outlined, color: kAccent),
+                    title: Text('Gerar vídeo HD (5s)'),
+                  ),
+                ),
+                if (_sceneImage.trim().isNotEmpty)
+                  const PopupMenuItem(
+                    value: 'video_scene',
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.auto_awesome_motion, color: kAccent),
+                      title: Text('Animar imagem da cena'),
+                    ),
+                  ),
                 const PopupMenuItem(
                   value: 'copy',
                   child: ListTile(
@@ -5493,6 +6518,46 @@ class _ChatScreenState extends State<ChatScreen> {
                                   ),
                                 ),
                               ),
+                            if (_generatingVideo)
+                              Positioned.fill(
+                                child: ColoredBox(
+                                  color: Colors.black.withValues(alpha: .72),
+                                  child: Center(
+                                    child: Container(
+                                      margin: const EdgeInsets.all(32),
+                                      padding: const EdgeInsets.all(24),
+                                      decoration: BoxDecoration(
+                                        color: kSurface,
+                                        borderRadius: BorderRadius.circular(24),
+                                        border: Border.all(color: kBorder),
+                                      ),
+                                      child: const Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          CircularProgressIndicator(),
+                                          SizedBox(height: 16),
+                                          Text(
+                                            'Gerando vídeo HD (5s)...',
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          SizedBox(height: 6),
+                                          Text(
+                                            'Criando o keyframe de alta qualidade e animando a cena. Pode levar vários minutos.',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              color: kMuted,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                 ),
@@ -5501,14 +6566,17 @@ class _ChatScreenState extends State<ChatScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (_openingFailed && !_openingLoading)
+                      if (!keyboardOpen && _openingFailed && !_openingLoading)
                         _openingFailedBanner(),
-                      _partyStrip(),
-                      _choicesBar(),
-                      if (!_sending &&
+                      if (!keyboardOpen) _partyStrip(),
+                      if (!keyboardOpen) _choicesBar(),
+                      if (!keyboardOpen &&
+                          !_sending &&
                           !_chaptering &&
+                          !_summarizing &&
                           !_openingLoading &&
-                          !_generatingScene)
+                          !_generatingScene &&
+                          !_generatingVideo)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(14, 4, 14, 2),
                           child: SingleChildScrollView(
@@ -5630,8 +6698,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                 onPressed:
                                     (_sending ||
                                         _chaptering ||
+                                        _summarizing ||
                                         _openingLoading ||
-                                        _generatingScene)
+                                        _generatingScene ||
+                                        _generatingVideo)
                                     ? null
                                     : _showComposerMenu,
                                 icon: const Icon(Icons.add_circle_outline),
@@ -5643,8 +6713,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                   focusNode: _inputFocus,
                                   enabled:
                                       !_chaptering &&
+                                      !_summarizing &&
                                       !_openingLoading &&
-                                      !_generatingScene,
+                                      !_generatingScene &&
+                                      !_generatingVideo,
                                   minLines: 1,
                                   maxLines: 5,
                                   textCapitalization:
@@ -5675,8 +6747,10 @@ class _ChatScreenState extends State<ChatScreen> {
                                   onPressed:
                                       (_sending ||
                                           _chaptering ||
+                                          _summarizing ||
                                           _openingLoading ||
-                                          _generatingScene)
+                                          _generatingScene ||
+                                          _generatingVideo)
                                       ? null
                                       : _send,
                                   icon: _sending
@@ -5704,6 +6778,41 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
               ],
             ),
+            if (_ttsLoading)
+              Positioned(
+                left: 16,
+                right: 16,
+                top: 8,
+                child: SafeArea(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: kSurface.withValues(alpha: .96),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: kPrimary.withValues(alpha: .5)),
+                    ),
+                    child: const Row(
+                      children: [
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Gerando narração... textos longos podem levar até 2 minutos.',
+                            style: TextStyle(fontSize: 12.5, color: kMuted),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             if (_dice != null)
               Positioned.fill(
                 child: DiceRollOverlay(receipt: _dice!, onDismiss: _hideDice),

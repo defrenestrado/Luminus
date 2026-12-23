@@ -55,10 +55,14 @@ DEFAULTS = {
     "REPEAT_PENALTY": "1.05",
 }
 
-CONFIG_PATHS = [
-    os.environ.get("LUMINUS_LLAMACPP_CONFIG", ""),
-    os.path.join(HOME, "config.env"),
-]
+_explicit_config = (os.environ.get("LUMINUS_LLAMACPP_CONFIG") or "").strip()
+# Config explicita manda sozinha: o padrao so entra quando nao ha override,
+# senao um segundo shim (utilitario) herdaria porta/modelo/GPUs do narrador.
+CONFIG_PATHS = (
+    [_explicit_config]
+    if _explicit_config
+    else [os.path.join(HOME, "config.env")]
+)
 
 
 def load_config() -> dict:

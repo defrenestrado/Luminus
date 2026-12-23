@@ -25,6 +25,100 @@ def _words(s):
 FAMILY = {"filha", "filho", "pai", "mae", "mãe", "familia", "família",
           "irmao", "irmão", "irmaos", "irmãos"}
 
+# Palavras comuns que aparecem em qualquer resumo de segredo e nao devem
+# servir, sozinhas, para acusar vazamento. O guard so marca segredo quando
+# duas pistas realmente especificas aparecem na mesma resposta.
+_GENERIC = {
+    "acabar", "acalmar", "ainda", "algum", "alguma", "antes", "aparece",
+    "aparição", "aprendeu", "aprendido", "aquilo", "assim", "através", "cada",
+    "cedo", "chega", "coisa", "coisas", "começa", "comprar", "contra",
+    "cuidado", "deixa", "deixar", "depois", "desde", "direção", "durante",
+    "ela", "elas", "ele", "eles", "entra", "entrou", "entre", "ergue",
+    "escolha", "escreve", "escrever", "escrito", "espera", "está", "estava",
+    "falava", "falou", "fica", "ficar", "final", "fora", "frente", "fundo",
+    "homem", "hora", "instante", "inteira", "inteiro", "jade", "jogador",
+    "lembra", "lembrança", "levou", "livre", "maior", "manhã", "medo",
+    "mesma", "mesmo", "mãos", "nada", "narrador", "nenhuma", "nenhum",
+    "noite", "nome", "nunca", "números", "onde", "outro", "outra",
+    "paciente", "paciência", "paga", "pagaria", "palco", "passagem",
+    "passou", "pedido", "pedir", "pensou", "perto", "pode", "podem", "pouco",
+    "prazo", "precisa", "preço", "quando", "quer", "real", "recebeu",
+    "seja", "semana", "sempre", "sentido", "sobre", "teme", "tempo", "toda",
+    "todo", "última", "último", "usar", "vai", "vende", "vendida", "vez",
+    "volta", "voltar", "zetsu", "jardim", "flor", "flores", "casa", "casas",
+    "luxo", "distrito", "lanternas", "dívida", "dinheiro", "moeda", "moedas",
+    "dia", "dias", "história", "verdade", "segredo", "segredos", "pista",
+    "pistas", "própria", "próprio", "primeiro", "primeira", "graça",
+    "conta", "contas", "lado", "dentro", "sozinha", "sozinho", "tudo",
+    "aquela", "aquele", "aquilo", "ainda", "onde", "assim", "também",
+}
+
+
+def _narration_only(text):
+    """Remove falas (aspas e travessao) antes de checar puppeting/interioridade.
+
+    Fala de NPC pode conter "voce decide", "voce sente", etc. sem ser o
+    narrador controlando o jogador. So a narracao fora de dialogo conta.
+    """
+    t = re.sub(r'"[^"]*"', " ", text or "")
+    t = re.sub(r"[“”][^“”]*[“”]", " ", t)
+    out = []
+    for line in t.splitlines():
+        if line.lstrip().startswith(("—", "–")):
+            continue
+        # dialogo com travessao no meio da linha: mantem so o antes do travessao
+        line = re.split(r"\s[—–]\s+", line, maxsplit=1)[0]
+        out.append(line)
+    return "\n".join(out)
+
+
+_PLAYER_ACTION_RE = re.compile(
+    r"\b(voce|você|ren)\s+(?:n[ãa]o\s+)?("
+    r"pega|pegou|levanta|levantou|senta|sentou|caminha|caminhou|puxa|puxou|"
+    r"empurra|empurrou|avan[çc]a|avan[çc]ou|recua|recuou|hesita|hesitou|"
+    r"diz|disse|fala|falou|concorda|concordou|recusa|recusou|aceita|aceitou"
+    r")\b",
+    re.I,
+)
+
+_ACTION_ROOTS = {
+    "pega": ("peg",), "pegou": ("peg",),
+    "levanta": ("levant",), "levantou": ("levant",),
+    "senta": ("sent",), "sentou": ("sent",),
+    "caminha": ("caminh",), "caminhou": ("caminh",),
+    "puxa": ("pux",), "puxou": ("pux",),
+    "empurra": ("empurr",), "empurrou": ("empurr",),
+    "avanca": ("avan",), "avançou": ("avan",),
+    "recua": ("recu",), "recuou": ("recu",),
+    "hesita": ("hesit",), "hesitou": ("hesit",),
+    "diz": ("diz", "diss", "dig"), "disse": ("diss", "diz", "dig"),
+    "fala": ("fal",), "falou": ("fal",),
+    "concorda": ("concord",), "concordou": ("concord",),
+    "recusa": ("recus",), "recusou": ("recus",),
+    "aceita": ("aceit",), "aceitou": ("aceit",),
+}
+
+
+_PLAYER_MENTAL_RE = re.compile(
+    r"\b(voce|você|ren)\s+(?:n[ãa]o\s+)?(?:"
+    r"decide|decidiu|pensa|pensou|quer|quis|sabe\s+que|entende\s+que|conclui|"
+    r"lembra\s+que|lembrou\s+que|"
+    r"(?:se\s+)?sente\s+(?:(?:um|uma|o|a|seu|sua)\s+)?(?:que\b|vontade|medo|raiva|desejo|prazer|culpa|"
+    r"vergonha|alivio|alívio|tristeza|solidao|solidão|amor|odio|ódio|ciume|"
+    r"ciúme|inseguranca|insegurança|esperanca|esperança|desespero|pavor|"
+    r"tensao|tensão|nojo|saudade|euforia|panico|pânico|culpado|culpada|"
+    r"envergonhado|envergonhada|ansioso|ansiosa|nervoso|nervosa|feliz|triste|"
+    r"sozinho|sozinha|rejeitado|rejeitada|perdido|perdida|amado|amada)|"
+    r"(?:se\s+)?sentiu\s+(?:(?:um|uma|o|a|seu|sua)\s+)?(?:que\b|vontade|medo|raiva|desejo|prazer|culpa|"
+    r"vergonha|alivio|alívio|tristeza|solidao|solidão|amor|odio|ódio|ciume|"
+    r"ciúme|inseguranca|insegurança|esperanca|esperança|desespero|pavor|"
+    r"tensao|tensão|nojo|saudade|euforia|panico|pânico|culpado|culpada|"
+    r"envergonhado|envergonhada|ansioso|ansiosa|nervoso|nervosa|feliz|triste|"
+    r"sozinho|sozinha|rejeitado|rejeitada|perdido|perdida|amado|amada)"
+    r")\b",
+    re.I,
+)
+
 
 def _npc_interior_re(npc):
     """Regex para interioridade do NPC: "pensa Lala" / "Lala sente que...".
@@ -43,64 +137,74 @@ def _npc_interior_re(npc):
     return re.compile(rf"\b{verbs}\s+{first}\b|\b{first}\s+{verbs}\b", re.I)
 
 
+def _public_words(npc):
+    """Palavras que ja sao publicas na ficha e nao podem acusar vazamento."""
+    if not npc:
+        return set()
+    fields = (
+        "name", "tagline", "description_public", "appearance", "personality",
+        "backstory", "speech_style", "relationship", "likes", "dislikes",
+        "fears", "example_dialogue", "greeting",
+    )
+    words = set()
+    for field in fields:
+        words |= set(_words(npc.get(field) or ""))
+    return words
+
+
 def secret_terms(npc):
     secrets = (npc.get("secrets") or "") if npc else ""
     words = set(_words(secrets))
     if words & FAMILY:
         words |= FAMILY
-    return words
+    public = _public_words(npc)
+    return {
+        w for w in words
+        if w not in public and w not in _GENERIC and len(w) >= 5
+    }
 
 
 def detect(narrative, npc, state, user_msg):
     issues = []
-    nar = _norm(narrative)
+    nar_full = _norm(narrative)
+    narration = _narration_only(narrative)
+    nar = _norm(narration)
     umsg = _norm(user_msg)
 
-    # 1) eco da acao/fala do jogador no inicio
+    # 1) eco da acao/fala do jogador no inicio (so fora de dialogo)
     quoted = re.findall(r'"([^"]{12,})"', user_msg or "")
     for q in quoted:
-        if _norm(q)[:40] in nar[:260]:
+        if _norm(q)[:40] in nar[:140]:
             issues.append("narra a fala do jogador")
             break
     if len(umsg) > 15:
         head = " ".join(umsg.split()[:9])
-        if head and head in nar[:220]:
+        if head and head in nar[:120]:
             issues.append("repete a acao do jogador")
 
-    # 2) narra decisao/pensamento do jogador
-    if re.search(
-        r"\b(voce|você|ren)\s+(?:n[ãa]o\s+)?(decide|decidiu|sente|sentiu|pensa|"
-        r"pensou|percebe que|quer|quis|sabe que|entende que|conclui)\b",
-        nar,
-    ):
+    # 2) narra decisao/pensamento do jogador; so a narracao fora de dialogo.
+    # Fala de NPC ("voce decide", "voce sente") nao e controle do jogador.
+    if _PLAYER_MENTAL_RE.search(nar):
         issues.append("narra pensamento/decisao do jogador")
 
-    # 2b) narra acao/estado do jogador sem ele ter declarado
-    if re.search(
-        r"\b(voce|você|ren)\s+(?:n[ãa]o\s+)?(est[áa]|estava|veio|foi|vai|faz|fez|"
-        r"pega|pegou|levanta|levantou|senta|sentou|caminha|caminhou|olha|"
-        r"olhou|diz|disse|fala|falou|concorda|recusa|aceita|puxa|empurra|"
-        r"avan[çc]a|recua|hesita|respira)\b",
-        nar,
-    ) and not re.search(r"\b(voce|você)\s+(ve|vê|ouve|escuta|percebe|nota|repara)\b", nar):
+    # 2b) narra acao do jogador sem ele ter declarado. Estado ("voce esta"),
+    # percepcao ("voce ve/ouve/sente") e falas de NPC sao permitidos.
+    for match in _PLAYER_ACTION_RE.finditer(nar):
+        verb = match.group(2).lower()
+        roots = _ACTION_ROOTS.get(verb, (verb[:4],))
+        if any(root in umsg for root in roots):
+            continue  # o jogador ja declarou essa acao
         issues.append("narra acao do jogador")
+        break
 
-    # 3) vazamento de segredo nao solicitado (bloqueado so abaixo do limiar de NR)
-    sk = secret_terms(npc)
-    uk = set(_words(user_msg))
-    try:
-        nr = int(state.get("nr", 20) or 20) if state else 20
-    except (ValueError, TypeError):
-        nr = 20
-    if sk and nr < 65:
-        toks = set(nar.split())
-        leaked = [w for w in sk if w in toks and w not in uk]
-        if len(leaked) >= 2:
-            issues.append("vaza segredo nao solicitado")
+    # 3) O vazamento de segredo central NAO e detectado por palavras soltas:
+    # fichas longas contem nomes/lugares comuns (Jardim, Zetsu, noite...) e
+    # isso acusava cenas normais. O controle fica com o prompt, o NR das
+    # fichas e o scrub explicito quando o motor pede.
 
     # 4) interioridade do NPC (quebra a camera: so sinais externos)
     npc_re = _npc_interior_re(npc)
-    if npc_re and npc_re.search(narrative or ""):
+    if npc_re and npc_re.search(narration or ""):
         issues.append("narra interioridade do NPC")
 
     # 5) repeticao de frases
@@ -109,7 +213,7 @@ def detect(narrative, npc, state, user_msg):
         issues.append("repete frases")
 
     # 6) interioridade do NPC em italico (pensamento disfarcado de enfase)
-    for italic in re.findall(r"\*([^*]{8,})\*", narrative or ""):
+    for italic in re.findall(r"\*([^*]{8,})\*", narration or ""):
         if re.search(
             r"\b(pensa|pensou|sente|sentiu|quer|queria|sabe|sabia|teme|temia|"
             r"lembra|lembrou|precisa|precisava|decide|decidiu)\b",
@@ -145,13 +249,16 @@ def rewrite_prompt(narrative, issues, npc, user_msg):
         + "\n".join(f"- {i}" for i in issues)
         + "\n\nRegras obrigatorias:\n"
         "- Mantenha os mesmos fatos, personagens, tom e comprimento aproximado.\n"
-        "- REMOVA qualquer frase que diga o que o jogador sente, pensa, decide, "
-        "deseja ou faz por conta propria (ex.: 'voce sente', 'voce decide', "
-        "'voce recua', 'voce esta sentado', 'voce veio ate aqui'). "
-        "O jogador e controlado pelo usuario; narre apenas o que ele percebe.\n"
-        "- REMOVA qualquer revelacao direta dos segredos abaixo; no lugar, deixe uma pista ambigua "
-        "ou uma negativa evasiva.\n"
-        f"- SEGREDOS QUE NAO PODEM SER REVELADOS: {secrets or '(nenhum)'}\n"
+        "- Corrija SO a narracao fora de dialogo. NUNCA remova nem reescreva falas "
+        "entre aspas ou iniciadas por travessao: se um NPC diz 'voce decide' ou "
+        "'voce sente', isso e fala dele, nao puppeting.\n"
+        "- Na narracao, REMOVA frases que digam o que o jogador pensa, decide, "
+        "deseja ou faz por conta propria (ex.: 'voce sente que', 'voce decide', "
+        "'voce recua', 'voce pega'). O jogador e controlado pelo usuario; narre "
+        "apenas o que ele percebe. NAO remova estado/percepcao permitidos "
+        "('voce esta diante da porta', 'voce ve/ouve/sente o cheiro').\n"
+        "- Nao faca o NPC despejar segredos centrais nem explique tudo de uma vez; "
+        "informacoes publicas e cotidianas podem ficar.\n"
         "- Mantenha 2a pessoa para narrar o que o jogador PERCEBE, falas entre aspas e acoes em *italico*.\n"
         "- Responda apenas com a narrativa reescrita.\n\n"
         f"ACAO DO JOGADOR (nao repita):\n{user_msg}\n\n"
@@ -159,17 +266,18 @@ def rewrite_prompt(narrative, issues, npc, user_msg):
     )
 
 
-PUPPET_RE = re.compile(
-    r"\b(voce|você|ren)\s+(sente|sentiu|decide|decidiu|pensa|pensou|quer|quis|"
-    r"recua|avança|avanca|concorda|hesita|sabe que|entende que|conclui)\b",
-    re.I,
-)
+SAFE_SECRET_LINE = "A frase morre no ar antes de virar confissao."
 
-SAFE_SECRET_LINE = "Ela abre a boca, mas algo a faz engolir as palavras e desviar o assunto."
+
+def _safe_secret_line(npc=None):
+    name = str((npc or {}).get("name") or "").strip()
+    if not name:
+        return SAFE_SECRET_LINE
+    return f"{name.split()[0]} abre a boca, mas a frase morre no ar."
 
 
 def _sentences(text):
-    return [x for x in re.split(r"(?<=[.!?])\s+", text or "") if x.strip()]
+    return [x.strip() for x in re.split(r"(?<=[.!?])\s+", text or "") if x.strip()]
 
 
 def redact(narrative, issues, npc):
@@ -182,7 +290,10 @@ def redact(narrative, issues, npc):
     for s in _sentences(narrative):
         low = _norm(s)
         toks = set(low.split())
-        if "narra pensamento/decisao do jogador" in issues and PUPPET_RE.search(s):
+        if (
+            "narra pensamento/decisao do jogador" in issues
+            and _PLAYER_MENTAL_RE.search(_norm(s))
+        ):
             continue
         if "narra interioridade do NPC" in issues:
             npc_re = _npc_interior_re(npc)
@@ -192,8 +303,9 @@ def redact(narrative, issues, npc):
             continue
         if "vaza segredo nao solicitado" in issues and secrets:
             if any(w in toks for w in secrets):
-                if not out or out[-1] != SAFE_SECRET_LINE:
-                    out.append(SAFE_SECRET_LINE)
+                line = _safe_secret_line(npc)
+                if not out or out[-1] != line:
+                    out.append(line)
                 continue
         if "repete frases" in issues:
             key = low.strip()
@@ -205,19 +317,32 @@ def redact(narrative, issues, npc):
 
 
 def scrub(text, npc, allow_secrets=False):
+    """Remove apenas as frases que tocam no segredo, preservando o paragrafo."""
     if allow_secrets:
         return text
     terms = secret_terms(npc)
     if not terms or not text:
         return text
+    line = _safe_secret_line(npc)
     out = []
     for para in text.split("\n"):
-        toks = set(_norm(para).split())
-        if any(w in toks for w in terms):
-            if not out or out[-1].strip() != SAFE_SECRET_LINE:
-                out.append(SAFE_SECRET_LINE)
-        else:
+        sentences = _sentences(para)
+        if not sentences:
             out.append(para)
+            continue
+        kept = []
+        replaced = False
+        for sentence in sentences:
+            toks = set(_norm(sentence).split())
+            if toks & terms:
+                replaced = True
+                continue
+            kept.append(sentence)
+        if kept:
+            out.append(" ".join(kept))
+        elif replaced:
+            if not out or out[-1].strip() != line:
+                out.append(line)
     return "\n".join(out).strip()
 
 

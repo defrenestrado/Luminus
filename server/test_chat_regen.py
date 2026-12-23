@@ -52,7 +52,7 @@ class ChatRegenTest(unittest.TestCase):
                 mock.patch.object(main.llm, "stream_chat", fake_stream),
                 mock.patch.object(main.llm, "complete", fake_complete),
             ):
-                with TestClient(main.app) as client:
+                with TestClient(main.app, headers={"x-admin-key": os.environ.get("LUMINUS_ADMIN_KEY", "")}) as client:
                     wid = client.post(
                         "/api/worlds", json={"name": "Regen", "description": ""}
                     ).json()["id"]

@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
 import '../local_files.dart';
+import '../mobile_mode.dart';
 import '../theme.dart';
 import '../updater.dart';
 import '../widgets/game_icon.dart';
@@ -18,6 +19,12 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _url;
   late final TextEditingController _adminKey;
+  late final TextEditingController _deepseekKey;
+  late final TextEditingController _deepseekModel;
+  bool _localMode = false;
+  String _localStatus = '';
+  bool _syncBusy = false;
+  String _syncStatus = '';
   String _status = '';
   String _adminStatus = '';
   String _updateInfo = 'Verificando servidor de APK...';
@@ -33,12 +40,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
   ManaInfo? _mana;
   bool _claimingMana = false;
   double _textScale = 1.0;
+  String _perfStatus = '';
+  bool _perfLoading = false;
+  Map<String, dynamic>? _perf;
 
   @override
   void initState() {
     super.initState();
     _url = TextEditingController(text: ApiClient.baseUrl);
     _adminKey = TextEditingController(text: ApiClient.adminKey);
+    _deepseekKey = TextEditingController();
+    _deepseekModel = TextEditingController(text: 'deepseek-flash');
+    _loadLocalPrefs();
     _loadUpdateInfo();
     _loadWorlds();
     _loadMana();
@@ -170,7 +183,161 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void dispose() {
     _url.dispose();
     _adminKey.dispose();
+    _deepseekKey.dispose();
+    _deepseekModel.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadLocalPrefs() async {
+    final p = await SharedPreferences.getInstance();
+    final key = p.getString('deepseek_key') ?? '';
+    final model = p.getString('deepseek_model') ?? 'deepseek-flash';
+    if (!mounted) return;
+    setState(() {
+      _localMode = MobileMode.enabled;
+      _deepseekKey.text = key;
+      _deepseekModel.text = model;
+      if (MobileMode.enabled) {
+        _url.text = p.getString('server_url') ?? ApiClient.defaultServer;
+      }
+      if (!MobileMode.supported) {
+        _localStatus =
+            'Fallback no aparelho disponível no APK Android; no navegador '
+            'o app usa o servidor do PC.';
+      } else if (MobileMode.ready) {
+        _localStatus = MobileMode.enabled
+            ? 'PC offline: usando o servidor local em ${MobileMode.localUrl}.'
+            : 'Servidor local pronto para sincronizar e como fallback.';
+      } else if (MobileMode.enabled) {
+        _localStatus = MobileMode.error.isNotEmpty
+            ? MobileMode.error
+            : 'Servidor local ainda iniciando...';
+      } else {
+        _localStatus =
+            'O app tenta o PC primeiro. Se ele não responder, cai sozinho '
+            'para o servidor local do aparelho (sem imagem/vídeo/voz do PC).';
+      }
+    });
+  }
+
+  String _normalizedPcUrl() {
+    var url = _url.text.trim();
+    if (url.isEmpty) return '';
+    if (!url.startsWith('http')) url = 'http://$url';
+    return url;
+  }
+
+  Future<void> _syncPull() async {
+    final pcUrl = _normalizedPcUrl();
+    if (pcUrl.isEmpty) {
+      setState(() => _syncStatus = 'Informe o endereço do PC em Conexão.');
+      return;
+    }
+    setState(() {
+      _syncBusy = true;
+      _syncStatus = 'Preparando servidor local e recebendo dados do PC...';
+    });
+    try {
+      if (!await _ensureLocalServer()) return;
+      final res = await ApiClient.syncPullFromPc(pcUrl);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('mobile_ever_used', true);
+      if (!mounted) return;
+      final media = (res['media'] as Map?) ?? const {};
+      setState(() {
+        _syncStatus =
+            'Do PC: ${res['worlds'] ?? 0} mundo(s), '
+            '${res['characters'] ?? 0} personagem(ns), '
+            '${res['stories'] ?? 0} história(s), '
+            '${res['sessions'] ?? 0} sessão(ões) nova(s), '
+            '${res['messages'] ?? 0} mensagem(ns). '
+            'Imagens baixadas: ${media['downloaded'] ?? 0}, '
+            'já no celular: ${media['skipped'] ?? 0}.';
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() => _syncStatus = e is String ? e : 'Falhou: $e');
+      }
+    } finally {
+      if (mounted) setState(() => _syncBusy = false);
+    }
+  }
+
+  Future<void> _syncPush() async {
+    final pcUrl = _normalizedPcUrl();
+    if (pcUrl.isEmpty) {
+      setState(() => _syncStatus = 'Informe o endereço do PC em Conexão.');
+      return;
+    }
+    setState(() {
+      _syncBusy = true;
+      _syncStatus = 'Enviando progresso do celular ao PC...';
+    });
+    try {
+      if (!await _ensureLocalServer()) return;
+      final res = await ApiClient.syncPushToPc(pcUrl);
+      if (!mounted) return;
+      final branches = (res['branches'] as List?)?.length ?? 0;
+      final updated =
+          (res['updated_sessions'] as List?)?.length ?? 0;
+      setState(() {
+        _syncStatus =
+            'Enviado ao PC: ${res['sessions'] ?? 0} sessão(ões) nova(s), '
+            '${res['messages'] ?? 0} mensagem(ns), '
+            '$updated sessão(ões) atualizada(s). '
+            'Ramificações criadas por conflito: $branches.';
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() => _syncStatus = e is String ? e : 'Falhou: $e');
+      }
+    } finally {
+      if (mounted) setState(() => _syncBusy = false);
+    }
+  }
+
+  Future<void> _saveLocalMode() async {
+    final key = _deepseekKey.text.trim();
+    final model = _deepseekModel.text.trim().isEmpty
+        ? 'deepseek-flash'
+        : _deepseekModel.text.trim();
+    if (key.isEmpty) {
+      setState(() {
+        _localStatus =
+            'Informe a chave da DeepSeek para o fallback funcionar sem o PC.';
+      });
+      return;
+    }
+    final p = await SharedPreferences.getInstance();
+    await p.setString('deepseek_key', key);
+    await p.setString('deepseek_model', model);
+    if (!mounted) return;
+    setState(() {
+      _localStatus =
+          'Chave salva. Reinicie o app para o servidor local usar a nova chave.';
+    });
+  }
+
+  Future<bool> _ensureLocalServer() async {
+    if (MobileMode.ready) return true;
+    if (!MobileMode.supported) {
+      setState(() {
+        _syncStatus = 'Sincronizar pelo aparelho só no APK Android.';
+      });
+      return false;
+    }
+    final p = await SharedPreferences.getInstance();
+    final key = p.getString('deepseek_key') ?? _deepseekKey.text.trim();
+    final model = p.getString('deepseek_model') ?? 'deepseek-flash';
+    final ok = await MobileMode.start(apiKey: key, model: model);
+    if (!ok && mounted) {
+      setState(() {
+        _syncStatus = MobileMode.error.isNotEmpty
+            ? MobileMode.error
+            : 'Não foi possível subir o servidor local.';
+      });
+    }
+    return ok;
   }
 
   Future<void> _save() async {
@@ -179,15 +346,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!url.startsWith('http')) url = 'http://$url';
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('server_url', url);
-    ApiClient.baseUrl = url;
+    if (!MobileMode.enabled) ApiClient.baseUrl = url;
     if (!mounted) return;
-    setState(() => _status = 'Servidor salvo.');
+    setState(
+      () => _status = MobileMode.enabled
+          ? 'Servidor do PC salvo para sincronizar.'
+          : 'Servidor salvo.',
+    );
   }
 
   Future<void> _test() async {
     setState(() => _status = 'Testando...');
     try {
       final h = await ApiClient.health();
+      if (h['mobile'] == true) {
+        final ds = (h['deepseek'] as Map?) ?? const {};
+        setState(
+          () => _status =
+              'Servidor local ativo — DeepSeek '
+              '${ds['configured'] == true ? 'configurada' : 'sem chave'} '
+              '(${ds['model'] ?? 'deepseek-flash'}).',
+        );
+        return;
+      }
       final models = (h['models'] as List?)?.length ?? 0;
       final art = (h['art'] as Map?) ?? const {};
       final artInfo = art['deepseek'] == true
@@ -224,7 +405,149 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     await prefs.setString('admin_key', key);
     ApiClient.adminKey = key;
-    if (mounted) setState(() => _adminStatus = 'Chave salva.');
+    if (!mounted) return;
+    setState(() => _adminStatus = 'Chave salva. Verificando...');
+    try {
+      final st = await ApiClient.authStatus();
+      if (!mounted) return;
+      final required = st['required'] == true;
+      final valid = st['valid'] == true;
+      setState(() {
+        _adminStatus = !required
+            ? 'Chave salva. O servidor ainda não exige chave.'
+            : valid
+            ? 'Chave salva e válida. A API está protegida.'
+            : 'Chave salva, mas não confere com o servidor.';
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _adminStatus = 'Chave salva.');
+      }
+    }
+  }
+
+  Future<void> _loadPerf() async {
+    if (_perfLoading) return;
+    setState(() {
+      _perfLoading = true;
+      _perfStatus = 'Lendo...';
+    });
+    try {
+      final h = await ApiClient.health();
+      final ds = (h['deepseek'] as Map?)?.cast<String, dynamic>() ?? {};
+      final usage =
+          (ds['usage'] as Map?)?.cast<String, dynamic>() ?? const {};
+      final metricsMap =
+          (h['metrics'] as Map?)?.cast<String, dynamic>() ?? const {};
+      final timings =
+          (metricsMap['timings'] as Map?)?.cast<String, dynamic>() ?? const {};
+      final planner =
+          (h['planner'] as Map?)?.cast<String, dynamic>() ?? const {};
+      final summarize =
+          (h['summarize'] as Map?)?.cast<String, dynamic>() ?? const {};
+      if (!mounted) return;
+      setState(() {
+        _perf = {
+          'deepseek': ds,
+          'usage': usage,
+          'timings': timings,
+          'planner': planner,
+          'summarize': summarize,
+        };
+        _perfStatus = '';
+      });
+    } catch (e) {
+      if (mounted) setState(() => _perfStatus = 'Falhou: $e');
+    } finally {
+      if (mounted) setState(() => _perfLoading = false);
+    }
+  }
+
+  String _fmtNum(dynamic v) {
+    if (v is num) {
+      if (v == v.roundToDouble()) return v.toInt().toString();
+      return v.toStringAsFixed(v.abs() < 1 ? 3 : 1);
+    }
+    return '${v ?? 0}';
+  }
+
+  Widget _perfCard() {
+    final perf = _perf;
+    final usage = (perf?['usage'] as Map?) ?? const {};
+    final timings = (perf?['timings'] as Map?) ?? const {};
+    final ds = (perf?['deepseek'] as Map?) ?? const {};
+    final planner = (perf?['planner'] as Map?) ?? const {};
+    final summarize = (perf?['summarize'] as Map?) ?? const {};
+    final prompt = (usage['prompt_tokens'] as num?)?.toDouble() ?? 0;
+    final hit = (usage['cache_hit_tokens'] as num?)?.toDouble() ?? 0;
+    final cachePct = prompt > 0 ? (hit / prompt * 100).round() : 0;
+    final ttft = (timings['first_token_seconds'] as Map?) ?? const {};
+    final plannerT = (timings['planner_seconds'] as Map?) ?? const {};
+    final cost = (usage['cost_usd'] as num?)?.toDouble() ?? 0;
+    final mode = (planner['mode'] ?? 'always').toString();
+    final autoSummary = summarize['auto'] == true ? 'ON' : 'OFF';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Desempenho e custo',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: _perfLoading ? null : _loadPerf,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: Text(_perfLoading ? 'Lendo...' : 'Atualizar'),
+                ),
+              ],
+            ),
+            if (perf == null)
+              const Text(
+                'Toque em Atualizar para ver tokens, cache da DeepSeek e tempo até a primeira palavra.',
+                style: TextStyle(color: kMuted, fontSize: 12.5, height: 1.4),
+              )
+            else ...[
+              Text(
+                'DeepSeek: ${ds['model'] ?? 'deepseek-flash'} · '
+                'cache ${_fmtNum(prompt)} tokens ($cachePct% reaproveitado)\n'
+                'Turno: ${_fmtNum(ttft['avg'])}s até a 1ª palavra · '
+                'planner ${_fmtNum(plannerT['avg'])}s (modo $mode)\n'
+                'Tokens: ${_fmtNum(usage['prompt_tokens'])} entrada / '
+                '${_fmtNum(usage['completion_tokens'])} saída · '
+                'custo aprox. US\$ ${cost.toStringAsFixed(4)}\n'
+                'Resumo automático: $autoSummary',
+                style: const TextStyle(color: kMuted, fontSize: 12.5, height: 1.5),
+              ),
+              if (timings['first_token_seconds'] != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    'Turnos medidos: ${_fmtNum(ttft['count'])} · '
+                    'p95 1ª palavra: ${_fmtNum(ttft['p95'])}s',
+                    style: const TextStyle(color: kMuted, fontSize: 11.5),
+                  ),
+                ),
+            ],
+            if (_perfStatus.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                _perfStatus,
+                style: const TextStyle(color: kMuted, fontSize: 12),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _loadUpdateInfo() async {
@@ -447,6 +770,88 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 6),
+            const SectionHeader(title: 'Modo celular (fallback automático)'),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          _localMode
+                              ? Icons.phone_android
+                              : Icons.sync_alt,
+                          size: 20,
+                          color: _localMode ? kAccent : kPrimary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _localMode
+                                ? 'PC offline — servidor local ativo'
+                                : 'PC primeiro, celular como reserva',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Se o PC não responder, o celular roda o motor do '
+                      'Luminus e chama a DeepSeek direto. Imagem, vídeo e voz '
+                      'do servidor ficam desligados (a voz usa o TTS do '
+                      'Android). Quando o PC volta, o progresso é enviado '
+                      'para o servidor central automaticamente.',
+                      style: TextStyle(
+                        color: kMuted,
+                        fontSize: 12.5,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _deepseekKey,
+                      obscureText: true,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      decoration: const InputDecoration(
+                        labelText: 'Chave da DeepSeek',
+                        hintText: 'sk-...',
+                        prefixIcon: Icon(Icons.key_outlined, size: 20),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _deepseekModel,
+                      decoration: const InputDecoration(
+                        labelText: 'Modelo DeepSeek',
+                        hintText: 'deepseek-flash',
+                        prefixIcon: Icon(Icons.memory_outlined, size: 20),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton.icon(
+                      onPressed: _saveLocalMode,
+                      icon: const Icon(Icons.save_outlined, size: 18),
+                      label: const Text('Salvar fallback celular'),
+                    ),
+                    if (_localStatus.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        _localStatus,
+                        style: const TextStyle(color: kMuted, fontSize: 12.5),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
             const SectionHeader(title: 'Conexão'),
             Card(
               child: Padding(
@@ -518,6 +923,74 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ),
+            if (MobileMode.supported) ...[
+              const SectionHeader(title: 'Sincronizar com o PC'),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Puxar do PC',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Traz mundos, histórias, personagens, sessões e as '
+                        'imagens deles para o celular. Enviar ao PC leva o '
+                        'progresso feito aqui; se a mesma sessão avançou nos '
+                        'dois lados, o PC preserva as duas versões criando '
+                        'uma ramificação.',
+                        style: TextStyle(
+                          color: kMuted,
+                          fontSize: 12.5,
+                          height: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _syncBusy ? null : _syncPull,
+                              icon: const Icon(Icons.download_outlined, size: 18),
+                              label: const Text('Puxar do PC'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: _syncBusy ? null : _syncPush,
+                              icon: const Icon(Icons.upload_outlined, size: 18),
+                              label: const Text('Enviar ao PC'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_syncBusy) ...[
+                        const SizedBox(height: 10),
+                        const LinearProgressIndicator(minHeight: 3),
+                      ],
+                      if (_syncStatus.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          _syncStatus,
+                          style: const TextStyle(
+                            color: kMuted,
+                            fontSize: 12.5,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
             const SectionHeader(title: 'Mundos e World Packs'),
             Card(
               child: Padding(
@@ -742,6 +1215,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ),
+            const SectionHeader(title: 'Desempenho'),
+            _perfCard(),
+            const SizedBox(height: 6),
             const SectionHeader(title: 'Administração'),
             Card(
               child: Padding(
@@ -750,7 +1226,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Text(
-                      'Apagar imagens',
+                      'Chave de administrador',
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -758,9 +1234,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(height: 4),
                     const Text(
-                      'Opcional. Se LUMINUS_ADMIN_KEY estiver definida em '
-                      'server/.env, use a mesma chave aqui. Sem chave, a '
-                      'exclusão local de imagens fica liberada.',
+                      'Use a mesma LUMINUS_ADMIN_KEY definida em '
+                      'server/.env. Com LUMINUS_REQUIRE_ADMIN_KEY=1, todas '
+                      'as ações do app enviam esta chave.',
                       style: TextStyle(
                         color: kMuted,
                         fontSize: 12.5,

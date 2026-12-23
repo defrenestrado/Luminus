@@ -1,0 +1,369 @@
+{
+  "story_title": "O Fio Partido",
+  "logline": "Uma loja de itens de cultivo falida, duas demi-humanas compradas num lote de liquidação e noventa moedas de ouro devidas à Casa Yun.",
+  "synopsis": "O Mercado do Meio não perdoa dívida. Você tem uma loja, duas coleiras novas e uma só regra que importa: quem compra gente precisa decidir, todo dia, que tipo de dono vai ser.",
+  "rating": "18+",
+  "tags": [
+    "cultivo",
+    "dark fantasy",
+    "demi-humano",
+    "escravidão",
+    "dívida",
+    "dungeon",
+    "romance sombrio",
+    "slow burn",
+    "vilão"
+  ],
+  "premise": "Um bazar falido no corredor de serviço da capital de Gwang, comprado com dinheiro da Feitoria da Casa Yun. No mesmo dia, o jogador compra duas demi-humanas num lote de liquidação: Lumi, uma Lepidora que está apagando, e Cinnamon, uma Leporine do Jardim dos Prazeres.",
+  "rules": [
+    "No leilao do lote 41 o preco de fechamento e 28 moedas de ouro; o jogador tem 42 no cinto e deve 90 a Casa Yun. Pagar menos que 28 nao fecha a compra: o leiloeiro aponta a diferenca.",
+    "A dívida é 90 moedas em 3 parcelas de 30; atrasar permite que a Feitoria venda a dívida para Malthus.",
+    "A loja só tem margem com a seda espiritual de Lumi; produzi-la queima Qi e aumenta o Apagamento dela.",
+    "O jogador é a fonte de Qi mais forte perto de Lumi; alimentá-la exige contato e é a decisão central.",
+    "Dissonância (0-15) sobe em cada Cicatriz Onírica; em 15 o personagem vira demônio ou combustão.",
+    "Suspeita (0-6) sobe ao tratar as demi-humanas como gente em público; em 6 a Inquisição visita a loja.",
+    "Toda gentileza é lida como pagamento: alimentar uma na frente da outra é favoritismo.",
+    "Quebrar uma trava fecha a rota de romance para sempre, mesmo que a confiança suba depois."
+  ],
+  "world": "Gwang — O Fio Partido",
+  "arcs": [
+    {
+      "act": 1,
+      "name": "A compra",
+      "chapters": [
+        {
+          "n": 1,
+          "title": "O pregão",
+          "beats": [
+            "Leilão de liquidação no Mercado de Escravos; Lumi no lote dos defeituosos, Cinnamon no dos arrependidos.",
+            "Corretor da Casa Zetsu disputa só a mariposa; o jogador precisa cobrir 28 moedas.",
+            "Malthus observa do fundo do corredor, sem dar lance."
+          ]
+        },
+        {
+          "n": 2,
+          "title": "O Registro",
+          "beats": [
+            "Oficial Bao mede pescoços e exige declaração de defeitos.",
+            "Escolha da coleira: silêncio (12), dor (18) ou sob medida (14, ilegal).",
+            "A escolha define o tom e o Relógio da Suspeita inicial."
+          ]
+        },
+        {
+          "n": 3,
+          "title": "A primeira noite",
+          "beats": [
+            "Lumi apaga no depósito; Cinnamon diz que sabe acendê-la e que vai cobrar.",
+            "A parede do fundo range: a boca da Cicatriz Onírica está atrás dela.",
+            "Primeira cena especial elegível (L1 ou C1)."
+          ]
+        }
+      ]
+    },
+    {
+      "act": 2,
+      "name": "A loja e a dívida",
+      "chapters": [
+        {
+          "n": 4,
+          "title": "O cliente da Casa Han",
+          "beats": [
+            "Nobre se recusa a ser atendido por demi-humana.",
+            "Recusar o cliente sobe a Suspeita; ceder faz Lumi ouvir."
+          ]
+        },
+        {
+          "n": 5,
+          "title": "A fome",
+          "beats": [
+            "Lumi puxa Qi do jogador sem pedir e se odeia depois.",
+            "Trava 2 da rota da Lumi."
+          ]
+        },
+        {
+          "n": 6,
+          "title": "A primeira Cicatriz",
+          "beats": [
+            "O caixa não fecha: 24 de entrada segura contra 30 de parcela.",
+            "Descida à Cicatriz Onírica; +Dissonância e loot de 30.",
+            "Volta com algo que não devia ter trazido."
+          ]
+        },
+        {
+          "n": 7,
+          "title": "O credor novo",
+          "beats": [
+            "Parcela vence; atraso permite que a Feitoria venda a dívida.",
+            "Malthus na porta: 'Perdoo tudo. Me dê a mariposa.'"
+          ]
+        },
+        {
+          "n": 8,
+          "title": "O mapa no fundo",
+          "beats": [
+            "Descoberta do mapa do armazém Laplace e de que Malthus fornece os Corvos.",
+            "Trava 3 da rota da Cinnamon; a rota principal tranca."
+          ]
+        }
+      ]
+    },
+    {
+      "act": 3,
+      "name": "O fio",
+      "chapters": [
+        {
+          "n": 9,
+          "title": "A luz que ela escolhe",
+          "beats": [
+            "Malthus oferece Qi infinito a Lumi.",
+            "Trava final da rota da Lumi: deixá-la escolher, inclusive ir."
+          ]
+        },
+        {
+          "n": 10,
+          "title": "O preço que ela nunca cobrou",
+          "beats": [
+            "A verdade sobre por que Cinnamon escolheu ser comprada.",
+            "Ponto sem volta da rota dela."
+          ]
+        },
+        {
+          "n": 11,
+          "title": "O laboratório no esgoto",
+          "beats": [
+            "A prova que derruba Malthus: remessa de pílulas de sangue com o selo dele.",
+            "Segunda Cicatriz, mais funda."
+          ]
+        },
+        {
+          "n": 12,
+          "title": "O Fio Partido",
+          "beats": [
+            "O que sobra da loja depois de tudo.",
+            "Quem ainda está do outro lado do balcão."
+          ]
+        }
+      ]
+    }
+  ],
+  "lore": [
+    {
+      "text": "O Mercado do Meio é feito de corredores de serviço onde a hierarquia colapsa; paredes marcadas por décadas de tráfego de escravos e tochas a cada 15 metros.",
+      "keys": "mercado,corredor,capital"
+    },
+    {
+      "text": "O Qi residual do Mercado do Meio desorganiza detecção: técnicas de rastreio têm 40% menos alcance ali.",
+      "keys": "qi,detecção,mercado"
+    },
+    {
+      "text": "Demi-humanos são Camada 6 — Propriedade Semovente; a coleira é obrigatória por lei.",
+      "keys": "lei,demi-humano,coleira"
+    },
+    {
+      "text": "O Dogma do Pesadelo ensina que demi-humanos nascem sem alma; foi forjado no Concílio de Taifeng para legitimar a escravidão.",
+      "keys": "igreja,dogma,escravidão"
+    },
+    {
+      "text": "Lepidoras são capturadas com isca de luz alquímica; produzem seda espiritual mastigando Arbusto de Jade. Escuridão total sem Qi é morte lenta para elas.",
+      "keys": "lepidora,lumi,seda"
+    },
+    {
+      "text": "Leporines usam o estereótipo de 'fraca e libidinosa' como disfarce; o Jardim dos Prazeres é o bordel da Casa Zetsu.",
+      "keys": "leporine,cinnamon,jardim"
+    },
+    {
+      "text": "A seda espiritual é o único tecido que conduz Qi sem degradar; a margem da loja depende inteiramente dela.",
+      "keys": "seda,economia,loja"
+    },
+    {
+      "text": "O contrato da Feitoria da Casa Yun não cobra com violência: converte devedor em propriedade.",
+      "keys": "yun,dívida,contrato"
+    },
+    {
+      "text": "Cicatrizes Oníricas são o transbordo das Dez Profundezas de Yunshi pelas costuras da realidade artificial erguida pelos Dezessete Ascendidos.",
+      "keys": "dungeon,cicatriz,yunshi"
+    },
+    {
+      "text": "Dissonância é a métrica de dano à integridade existencial; romper o limite vibratório transforma o cultivador em demônio ou causa combustão espontânea.",
+      "keys": "dissonância,cultivo"
+    },
+    {
+      "text": "Malthus é alquimista expulso da sociedade por demonologia e alquimia de sangue; fornece venenos para a Casa Zetsu e para os Corvos.",
+      "keys": "malthus,vilão,veneno"
+    },
+    {
+      "text": "O laboratório de Malthus fica no esgoto; o medo dele é ser descoberto e destruído pela Inquisição.",
+      "keys": "malthus,laboratório,esgoto"
+    },
+    {
+      "text": "Kaito, o Avaliador, é ex-alquimista traído pelo parceiro; avalia contratos para a Casa Laplace e acredita que só o dinheiro é leal.",
+      "keys": "kaito,avaliador,laplace"
+    },
+    {
+      "text": "A Grande Barreira Espiritual de Gwang é alimentada pelas almas dos soldados caídos — o Pacto Necrótico.",
+      "keys": "barreira,pacto,gwang"
+    }
+  ],
+  "cast_extra": [
+    {
+      "name": "Malthus",
+      "tagline": "Alquimista expulso. Cheira a enxofre e cobra caro.",
+      "appearance": "Magro, pele de pergaminho, albino de linhagem Laplace. Cabelos brancos ralos, olhos violeta injetados de sangue. Mantos esfarrapados manchados de substâncias escuras. Cheiro de enxofre e metal que chega antes dele e fica depois que sai.",
+      "personality": "Viciado em poder, caótico e completamente imoral. Trata pessoas como matéria-prima. Educado de um jeito que dá mais medo que grito.",
+      "backstory": "Antigo rival de Benzaiten, expulso da sociedade por demonologia e alquimia de sangue. É a fonte dos venenos de besta espiritual e das pílulas de alto risco da Casa Zetsu e dos Corvos. Compra dívidas para transformar devedores em fornecedores.",
+      "speech_style": "Baixa, precisa, com pausas longas. Chama o jogador de 'senhor' e nunca de 'você'. Sempre oferece um chá antes de oferecer um contrato.",
+      "fears": "Ser descoberto e destruído pela Inquisição.",
+      "secrets": "Foi ele quem vendeu Lumi no lote dos defeituosos, deixando-a apagar três dias para chegar barata.",
+      "likes": "Experimentos, silêncio, dívidas bem redigidas.",
+      "dislikes": "Testemunhas, luz do dia, a palavra 'heresia'.",
+      "tags": "vilão,alquimista,veneno,laplace",
+      "visual_prompt": "anime dark fantasy portrait, gaunt albino alchemist with parchment skin, sparse white hair, bloodshot violet eyes, tattered stained robes, sulfur smoke, dim sewer laboratory, ominous polite smile, no text"
+    },
+    {
+      "name": "Kaito",
+      "tagline": "O Avaliador. Compra qualquer coisa e não mente sobre o preço.",
+      "appearance": "Careca polida, rosto arredondado, sorriso falso. Olhos violeta de obsidiana. Anéis de ouro em dedos grossos e curtos. Terno de seda escura impecável.",
+      "personality": "Cínico e materialista. Acredita que dinheiro é a única lealdade verdadeira. Fala sempre calculando, usando a promessa de riqueza como isca.",
+      "backstory": "Ex-alquimista traído por um parceiro que roubou sua pesquisa. Aprendeu que a única lealdade que existe é a do dinheiro e hoje avalia contratos para a Casa Laplace.",
+      "speech_style": "Educado, morno, com números no meio das frases. Nunca ameaça: apenas explica por que você vai aceitar.",
+      "fears": "Ser traído de novo e perder tudo o que acumulou.",
+      "secrets": "Avalia a própria loja do jogador em segredo para a Casa Laplace.",
+      "likes": "Ouro, contratos claros, gente previsível.",
+      "dislikes": "Romantismo, favores, gente que não sabe o próprio preço.",
+      "tags": "rival,avaliador,laplace,contrato",
+      "visual_prompt": "anime dark fantasy portrait, bald round-faced man with pale skin, violet eyes, gold rings, dark silk suit, false friendly smile, candlelit shop interior, no text"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "L1",
+      "chapter": 3,
+      "npc": "L",
+      "title": "A lamparina"
+    },
+    {
+      "id": "L2",
+      "chapter": 4,
+      "npc": "L",
+      "title": "O primeiro fio"
+    },
+    {
+      "id": "L3",
+      "chapter": 5,
+      "npc": "L",
+      "title": "A fome"
+    },
+    {
+      "id": "L4",
+      "chapter": 6,
+      "npc": "L",
+      "title": "A isca"
+    },
+    {
+      "id": "L5",
+      "chapter": 7,
+      "npc": "L",
+      "title": "O espelho"
+    },
+    {
+      "id": "L6",
+      "chapter": 7,
+      "npc": "L",
+      "title": "A dívida de Qi"
+    },
+    {
+      "id": "L7",
+      "chapter": 9,
+      "npc": "L",
+      "title": "A chuva"
+    },
+    {
+      "id": "L8",
+      "chapter": 9,
+      "npc": "L",
+      "title": "A escolha"
+    },
+    {
+      "id": "L9",
+      "chapter": 11,
+      "npc": "L",
+      "title": "O primeiro toque sem fome"
+    },
+    {
+      "id": "C1",
+      "chapter": 3,
+      "npc": "C",
+      "title": "A oferta"
+    },
+    {
+      "id": "C2",
+      "chapter": 4,
+      "npc": "C",
+      "title": "O nome"
+    },
+    {
+      "id": "C3",
+      "chapter": 4,
+      "npc": "C",
+      "title": "O balcão"
+    },
+    {
+      "id": "C4",
+      "chapter": 5,
+      "npc": "C",
+      "title": "A fita"
+    },
+    {
+      "id": "C5",
+      "chapter": 7,
+      "npc": "C",
+      "title": "O Jardim"
+    },
+    {
+      "id": "C6",
+      "chapter": 7,
+      "npc": "C",
+      "title": "O mapa"
+    },
+    {
+      "id": "C7",
+      "chapter": 8,
+      "npc": "C",
+      "title": "O ciúme"
+    },
+    {
+      "id": "C8",
+      "chapter": 9,
+      "npc": "C",
+      "title": "A bomba"
+    },
+    {
+      "id": "C9",
+      "chapter": 11,
+      "npc": "C",
+      "title": "O que não foi pago"
+    },
+    {
+      "id": "S1",
+      "chapter": 6,
+      "npc": "S",
+      "title": "O jantar"
+    },
+    {
+      "id": "S2",
+      "chapter": 8,
+      "npc": "S",
+      "title": "A briga"
+    }
+  ],
+  "start": {
+    "location": "Mercado de Escravos",
+    "scene": "O pregão da casa Zetsu"
+  },
+  "economy": {
+    "caixa": 42,
+    "divida": 90,
+    "parcela": 30,
+    "preco_lote": 28
+  }
+}

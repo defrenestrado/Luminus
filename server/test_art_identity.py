@@ -83,7 +83,7 @@ class PortraitConsistencyApiTest(unittest.TestCase):
             pass
 
     def test_portraits_use_saved_identity_and_seed(self):
-        with TestClient(main.app) as client:
+        with TestClient(main.app, headers={"x-admin-key": os.environ.get("LUMINUS_ADMIN_KEY", "")}) as client:
             char = client.post(
                 "/api/characters",
                 json={
@@ -140,7 +140,7 @@ class PortraitConsistencyApiTest(unittest.TestCase):
             calls.append(dict(body))
             return {"url": "/art/new.jpg"}
 
-        with TestClient(main.app) as client:
+        with TestClient(main.app, headers={"x-admin-key": os.environ.get("LUMINUS_ADMIN_KEY", "")}) as client:
             with (
                 mock.patch.object(main.art, "_build_identity", fake_identity),
                 mock.patch.object(main.art, "generate_cover", fake_cover),
@@ -164,7 +164,7 @@ class PortraitConsistencyApiTest(unittest.TestCase):
         self.assertEqual(calls[0]["seed"], data["art_seed"])
 
     def test_appearance_change_clears_identity_and_portraits(self):
-        with TestClient(main.app) as client:
+        with TestClient(main.app, headers={"x-admin-key": os.environ.get("LUMINUS_ADMIN_KEY", "")}) as client:
             char = client.post(
                 "/api/characters",
                 json={"kind": "npc", "name": "Mira", "appearance": "cabelo curto"},
@@ -195,7 +195,7 @@ class PortraitConsistencyApiTest(unittest.TestCase):
             self.assertEqual(updated["avatar"], "")
 
     def test_new_identity_survives_appearance_change(self):
-        with TestClient(main.app) as client:
+        with TestClient(main.app, headers={"x-admin-key": os.environ.get("LUMINUS_ADMIN_KEY", "")}) as client:
             char = client.post(
                 "/api/characters",
                 json={"kind": "npc", "name": "Mira", "appearance": "cabelo curto"},

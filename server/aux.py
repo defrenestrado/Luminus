@@ -9,6 +9,7 @@ import json
 import re
 
 import resolution
+import text_sanitize
 
 PLAN_RE = re.compile(r"^\s*(OBJETIVO|NPC_INTENCAO|NPC_EMOCAO|CONSEQUENCIA|DETALHES|EVITAR|FATOS|NR_DELTA|VINCULO)\s*:\s*(.+)$", re.I)
 
@@ -40,7 +41,12 @@ def _inv_entry(item):
             entry["effects"] = effects
         return entry
     text = str(item or "").strip()
-    return text[:80] if text else None
+    if not text:
+        return None
+    # Inventario guarda nomes/objetos curtos, nao frases da narracao.
+    if len(text) > 25 and text.endswith((".", "!", "?")):
+        return None
+    return text[:80]
 
 
 def _injury_entry(item):
@@ -176,18 +182,22 @@ def _identity_from_char(char):
         char.get("speech_style"),
         char.get("fears"),
     ):
-        text = _clip(value, 170)
+        text = text_sanitize.clean_character_text(value, 170)
         if text and text not in anchors:
             anchors.append(text)
     boundaries = []
-    if _clip(char.get("fears"), 140):
-        boundaries.append("Teme: " + _clip(char.get("fears"), 140))
-    if _clip(char.get("dislikes"), 140):
-        boundaries.append("Nao tolera: " + _clip(char.get("dislikes"), 140))
+    fears = text_sanitize.clean_character_text(char.get("fears"), 140)
+    if fears:
+        boundaries.append("Teme: " + fears)
+    dislikes = text_sanitize.clean_character_text(char.get("dislikes"), 140)
+    if dislikes:
+        boundaries.append("Nao tolera: " + dislikes)
     return {
         "character_id": char.get("id"),
         "anchors": anchors[:4],
-        "voice": _clip(char.get("speech_style"), 180),
+        "voice": text_sanitize.clean_character_text(
+            char.get("speech_style"), 180
+        ),
         "boundaries": boundaries[:2],
     }
 
@@ -1102,7 +1112,18 @@ def update_state(
         if isinstance(flags, dict):
             current = dict(st.get("flags") or {})
             for key, value in list(flags.items())[:20]:
-                current[str(key)[:40]] = bool(value)
+                raw_key = str(key)[:40]
+                val = bool(value)
+                if "=" in raw_key:
+                    base, suffix = raw_key.rsplit("=", 1)
+                    if suffix.strip().lower() in ("sim", "nao", "não"):
+                        raw_key = base.strip()
+                        val = (
+                            suffix.strip().lower() == "sim"
+                            if val
+                            else False
+                        )
+                current[raw_key[:40]] = val
             st["flags"] = current
 
     if (
@@ -1263,24 +1284,6 @@ def ledger_block(state):
                 f"{key}={value}" for key, value in list(npcs.items())[:8]
             )
         )
-    cast = state.get("cast") or {}
-    if isinstance(cast, dict) and cast:
-        cast_parts = []
-        for rel in list(cast.values())[:8]:
-            if not isinstance(rel, dict):
-                continue
-            name = str(rel.get("name") or "NPC")[:40]
-            nr = int(rel.get("nr", NR_START) or NR_START)
-            status = str(rel.get("status") or "").strip()
-            moment = str((rel.get("moment") or {}).get("mood") or "").strip()
-            extra = status[:70]
-            if moment:
-                extra = (extra + " | " if extra else "") + moment[:60]
-            cast_parts.append(
-                f"{name} (NR {nr})" + (f": {extra}" if extra else "")
-            )
-        if cast_parts:
-            parts.append("Elenco: " + "; ".join(cast_parts))
     injuries = state.get("injuries") or []
     if injuries:
         parts.append(
@@ -1288,13 +1291,19 @@ def ledger_block(state):
         )
     flags = state.get("flags") or {}
     if flags:
-        parts.append(
-            "Flags: "
-            + ", ".join(
-                f"{key}={'sim' if value else 'nao'}"
-                for key, value in list(flags.items())[:8]
-            )
-        )
+        flag_items = []
+        for key, value in list(flags.items())[:8]:
+            k = str(key)
+            val = bool(value)
+            if "=" in k:
+                base, suffix = k.rsplit("=", 1)
+                if suffix.strip().lower() in ("sim", "nao", "não"):
+                    k = base.strip()
+                    val = (
+                        suffix.strip().lower() == "sim" if val else False
+                    )
+            flag_items.append(f"{k}={'sim' if val else 'nao'}")
+        parts.append("Flags: " + ", ".join(flag_items))
     facts = state.get("facts") or []
     if facts:
         parts.append("Fatos canonicos: " + "; ".join(str(f)[:120] for f in facts[-6:]))
@@ -1303,20 +1312,36 @@ def ledger_block(state):
         parts.append(
             "Eventos recentes: "
             + "; ".join(
-                f"T{item.get('turn', '?')} {str(item.get('text') or '')[:110]}"
-                for item in events[-4:]
+                f"T{item.get('turn', '?')} {str(item.get('text') or '')[:80]}"
+                for item in events[-2:]
                 if isinstance(item, dict)
             )
         )
     rel_events = state.get("relationship_events") or []
     if rel_events:
+        grouped = {}
+        order = []
+        for item in rel_events[-6:]:
+            if not isinstance(item, dict):
+                continue
+            key = (
+                int(item.get("turn") or 0),
+                str(item.get("type") or "")[:24],
+                str(item.get("description") or "")[:90],
+            )
+            name = str(item.get("npc") or "")[:24].strip()
+            if key not in grouped:
+                grouped[key] = []
+                order.append(key)
+            if name and name not in grouped[key]:
+                grouped[key].append(name)
         parts.append(
             "Marcos de relacao: "
             + "; ".join(
-                f"T{item.get('turn', '?')} {str(item.get('npc') or '')[:24]} "
-                f"[{str(item.get('type') or '')[:24]}] {str(item.get('description') or '')[:90]}"
-                for item in rel_events[-3:]
-                if isinstance(item, dict)
+                f"T{turn} {', '.join(names)} [{typ}] {desc}"
+                for (turn, typ, desc), names in list(
+                    ((k, grouped[k]) for k in order)
+                )[-3:]
             )
         )
     pacing = state.get("pacing") if isinstance(state.get("pacing"), dict) else {}

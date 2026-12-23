@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../api.dart';
 import '../theme.dart';
+import '../widgets/scene_video_dialog.dart';
 
 class ImageStudioScreen extends StatefulWidget {
   const ImageStudioScreen({super.key});
@@ -31,6 +32,7 @@ class _ImageStudioScreenState extends State<ImageStudioScreen> {
   int _resultWidth = 1024;
   int _resultHeight = 1024;
   List<Map<String, dynamic>> _gallery = const [];
+  Map<String, dynamic> _costs = const {};
 
   static const _styles = [
     ('anime', 'Anime'),
@@ -49,6 +51,21 @@ class _ImageStudioScreenState extends State<ImageStudioScreen> {
   void initState() {
     super.initState();
     _loadGallery();
+    _loadCosts();
+  }
+
+  Future<void> _loadCosts() async {
+    try {
+      final data = await ApiClient.costs();
+      if (mounted) setState(() => _costs = data);
+    } catch (_) {}
+  }
+
+  String get _costLabel {
+    final cost = (_costs['art_cover'] as num?)?.toInt() ?? 0;
+    final balance = (_costs['balance'] as num?)?.toInt() ?? 0;
+    if (cost <= 0) return 'Custo: grátis (GPU local) · Saldo: $balance';
+    return 'Custo: $cost · Saldo: $balance';
   }
 
   @override
@@ -86,7 +103,7 @@ class _ImageStudioScreenState extends State<ImageStudioScreen> {
       _imageUrl = '';
       _usedPrompt = '';
       _promptSource = '';
-      _status = 'Pintando na RTX 2060...';
+      _status = 'Pintando na GPU local...';
     });
     try {
       final data = await ApiClient.generateImage(
@@ -132,9 +149,7 @@ class _ImageStudioScreenState extends State<ImageStudioScreen> {
 
   Future<void> _copyLink() async {
     if (_imageUrl.isEmpty) return;
-    await Clipboard.setData(
-      ClipboardData(text: ApiClient.mediaUrl(_imageUrl)),
-    );
+    await Clipboard.setData(ClipboardData(text: ApiClient.mediaUrl(_imageUrl)));
     _snack('Link copiado.');
   }
 
@@ -205,9 +220,9 @@ class _ImageStudioScreenState extends State<ImageStudioScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Apagar imagem?'),
+        title: const Text('Apagar arquivo?'),
         content: Text(
-          'A imagem "$name" será removida do servidor. '
+          'O arquivo "$name" será removido do servidor. '
           'Essa ação não pode ser desfeita.',
         ),
         actions: [
@@ -236,7 +251,7 @@ class _ImageStudioScreenState extends State<ImageStudioScreen> {
           _error = '';
         }
       });
-      _snack('Imagem apagada.');
+      _snack('Arquivo apagado.');
     } catch (e) {
       _snack(e is String ? e : ApiClient.friendly(e));
     }
@@ -244,8 +259,21 @@ class _ImageStudioScreenState extends State<ImageStudioScreen> {
 
   void _snack(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text)),
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  bool _isVideo(Map<String, dynamic> item) {
+    if ((item['kind'] ?? '').toString() == 'video') return true;
+    final url = (item['url'] ?? '').toString().toLowerCase();
+    return url.endsWith('.webm') || url.endsWith('.mp4');
+  }
+
+  void _openVideo(String url) {
+    if (url.isEmpty) return;
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: .78),
+      builder: (_) => SceneVideoDialog(url: ApiClient.mediaUrl(url)),
     );
   }
 
@@ -277,7 +305,7 @@ class _ImageStudioScreenState extends State<ImageStudioScreen> {
           ),
           const SizedBox(height: 6),
           const Text(
-            'Descreva a cena, o personagem, o clima. A imagem é pintada na RTX 2060. '
+            'Descreva a cena, o personagem, o clima. A imagem é pintada na GPU local. '
             'Dica: inglês costuma render melhor.',
             style: TextStyle(color: kMuted, fontSize: 12.5, height: 1.4),
           ),
@@ -290,16 +318,18 @@ class _ImageStudioScreenState extends State<ImageStudioScreen> {
             decoration: InputDecoration(
               hintText: _adult
                   ? (_adultModel == 'photoreal'
-                      ? 'Ex.: retrato fotorrealista de uma mulher adulta em uma taverna...'
-                      : 'Ex.: cena adulta consensual entre personagens adultos...')
+                        ? 'Ex.: retrato fotorrealista de uma mulher adulta em uma taverna...'
+                        : 'Ex.: cena adulta consensual entre personagens adultos...')
                   : 'Ex.: uma cidade flutuante ao amanhecer, ...',
               border: const OutlineInputBorder(),
             ),
           ),
           if (!(_adult && _adultModel == 'photoreal')) ...[
             const SizedBox(height: 14),
-            const Text('Estilo',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            const Text(
+              'Estilo',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -315,8 +345,10 @@ class _ImageStudioScreenState extends State<ImageStudioScreen> {
             ),
           ],
           const SizedBox(height: 12),
-          const Text('Formato',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          const Text(
+            'Formato',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
           const SizedBox(height: 6),
           Wrap(
             spacing: 6,
@@ -338,8 +370,10 @@ class _ImageStudioScreenState extends State<ImageStudioScreen> {
             contentPadding: EdgeInsets.zero,
             value: _adult,
             onChanged: (value) => setState(() => _adult = value),
-            title: const Text('Modo adulto (sem censura local)',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            title: const Text(
+              'Modo adulto (sem censura local)',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
             subtitle: const Text(
               'SDXL local. Somente personagens adultos e conteúdo consensual; sem pessoas reais.',
               style: TextStyle(color: kMuted, fontSize: 11.5, height: 1.35),
@@ -360,8 +394,10 @@ class _ImageStudioScreenState extends State<ImageStudioScreen> {
                 style: TextStyle(fontSize: 11, height: 1.4),
               ),
             ),
-            const Text('Modelo adulto',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            const Text(
+              'Modelo adulto',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -385,14 +421,21 @@ class _ImageStudioScreenState extends State<ImageStudioScreen> {
             contentPadding: EdgeInsets.zero,
             value: _enhance,
             onChanged: (value) => setState(() => _enhance = value),
-            title: const Text('Melhorar prompt com IA',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            title: const Text(
+              'Melhorar prompt com IA',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
             subtitle: const Text(
               'Usa a DeepSeek quando a chave está configurada.',
               style: TextStyle(color: kMuted, fontSize: 11.5),
             ),
           ),
           const SizedBox(height: 4),
+          Text(
+            _costLabel,
+            style: const TextStyle(color: kMuted, fontSize: 11.5),
+          ),
+          const SizedBox(height: 6),
           FilledButton.icon(
             onPressed: _generating ? null : _generate,
             icon: _generating
@@ -470,10 +513,7 @@ class _ImageStudioScreenState extends State<ImageStudioScreen> {
               style: const TextStyle(fontSize: 12, height: 1.4),
             ),
           ),
-          TextButton(
-            onPressed: _generate,
-            child: const Text('Tentar'),
-          ),
+          TextButton(onPressed: _generate, child: const Text('Tentar')),
         ],
       ),
     );
@@ -611,28 +651,47 @@ class _ImageStudioScreenState extends State<ImageStudioScreen> {
           borderRadius: BorderRadius.circular(16),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: () => _openImage(url),
+            onTap: () => _isVideo(item) ? _openVideo(url) : _openImage(url),
             onLongPress: () => _deleteImage(item),
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Image.network(
-                  ApiClient.mediaUrl(url),
-                  fit: BoxFit.cover,
-                  loadingBuilder: (_, child, progress) => progress == null
-                      ? child
-                      : Container(color: kSurface2),
-                  errorBuilder: (_, _, _) => const Center(
-                    child: Icon(Icons.broken_image_outlined, color: kMuted),
+                if (_isVideo(item))
+                  Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF2A1E5C), Color(0xFF120E2A)],
+                      ),
+                    ),
+                    child: const Center(
+                      child: Icon(
+                        Icons.play_circle_fill,
+                        size: 46,
+                        color: kAccent,
+                      ),
+                    ),
+                  )
+                else
+                  Image.network(
+                    ApiClient.mediaUrl(url),
+                    fit: BoxFit.cover,
+                    loadingBuilder: (_, child, progress) =>
+                        progress == null ? child : Container(color: kSurface2),
+                    errorBuilder: (_, _, _) => const Center(
+                      child: Icon(Icons.broken_image_outlined, color: kMuted),
+                    ),
                   ),
-                ),
                 Positioned(
                   left: 0,
                   right: 0,
                   bottom: 0,
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
@@ -643,12 +702,33 @@ class _ImageStudioScreenState extends State<ImageStudioScreen> {
                         ],
                       ),
                     ),
-                    child: Text(
-                      _when(item['created_at']),
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 10,
-                      ),
+                    child: Row(
+                      children: [
+                        if (_isVideo(item)) ...[
+                          const Icon(
+                            Icons.movie_creation_outlined,
+                            size: 11,
+                            color: kAccent,
+                          ),
+                          const SizedBox(width: 4),
+                          const Text(
+                            'Vídeo',
+                            style: TextStyle(
+                              color: kAccent,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const Spacer(),
+                        ],
+                        Text(
+                          _when(item['created_at']),
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -693,10 +773,7 @@ class _ImageStudioScreenState extends State<ImageStudioScreen> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
           children: [
             _promptCard(),
-            if (_generating) ...[
-              const SizedBox(height: 16),
-              _loadingCard(),
-            ],
+            if (_generating) ...[const SizedBox(height: 16), _loadingCard()],
             if (_error.isNotEmpty && !_generating) ...[
               const SizedBox(height: 12),
               _errorCard(),

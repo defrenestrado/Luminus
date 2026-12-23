@@ -307,3 +307,72 @@ def recent(conn, sid, limit=10):
         item["ok"] = bool(item.get("ok"))
         out.append(item)
     return out
+
+
+FEEDBACK_TURNS = int(
+    os.environ.get("LUMINUS_CONSISTENCY_FEEDBACK_TURNS", "3") or 3
+)
+
+
+def feedback_block(conn, sid, current_turn, max_age_turns=None):
+    """Erros graves recentes viram fatos obrigatorios no proximo turno.
+
+    Usa a checagem mais recente que falhou (alta/media) dentro da janela de
+    turnos; expira sozinho quando o turno avanca ou quando uma checagem
+    posterior vem ok=true.
+    """
+    age = int(max_age_turns if max_age_turns is not None else FEEDBACK_TURNS)
+    current_turn = int(current_turn or 0)
+    rows = conn.execute(
+        "SELECT * FROM consistency_checks WHERE session_id=? "
+        "ORDER BY id DESC LIMIT 8",
+        (sid,),
+    ).fetchall()
+    lines = []
+    seen = set()
+    for row in rows:
+        if int(row["ok"] or 0):
+            break
+        turn = int(row["turn"] or 0)
+        if turn < current_turn - age:
+            break
+        severity = str(row["severity"] or "baixa").lower()
+        if severity not in ("alta", "media"):
+            continue
+        try:
+            issues = json.loads(row["issues"] or "[]")
+        except (ValueError, TypeError):
+            issues = []
+        for issue in issues:
+            if not isinstance(issue, dict):
+                continue
+            grav = str(issue.get("gravidade") or "baixa").lower()
+            if grav not in ("alta", "media"):
+                continue
+            desc = " ".join(str(issue.get("descricao") or "").split())
+            if not desc:
+                continue
+            key = desc.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            evid = " ".join(str(issue.get("evidencia") or "").split())
+            line = f"- [{grav}] {desc}"
+            if evid:
+                line += f" (evidencia: {evid[:180]})"
+            lines.append(line)
+            if len(lines) >= 6:
+                break
+        if not lines and row["summary"]:
+            text = " ".join(str(row["summary"]).split())
+            if text and text.lower() not in seen:
+                seen.add(text.lower())
+                lines.append(f"- [{severity}] {text[:260]}")
+        if len(lines) >= 6:
+            break
+    if not lines:
+        return ""
+    return (
+        "## CORRECOES DE CONTINUIDADE (fatos obrigatorios; nao repita o erro)\n"
+        + "\n".join(lines)
+    )

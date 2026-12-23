@@ -221,9 +221,12 @@ luminus/
 2. Servidor carrega sessão, NPC, protagonista, elenco (`session_cast`), mundo e
    `state` (`aux.load_state`); injeta ficha do jogador; garante estado do elenco.
    Se não houver seed, usa `resolution.seed_for_session(sid, created_at)`.
-3. Idempotência: `request_key = sha1(sid:mensagem)`; dentro de
-   `LUMINUS_CHAT_IDEMPOTENCY_WINDOW` (180 s) reaproveita a resposta salva em
-   `chat_requests`; locks em memória evitam duplicidade concorrente.
+3. Idempotência: o app gera um `request_id` por envio; a chave é
+   `sha1(sid:req:request_id:mensagem)` (clientes antigos sem `request_id` caem
+   no hash por sessão+mensagem). Dentro de `LUMINUS_CHAT_IDEMPOTENCY_WINDOW`
+   (180 s) a mesma tentativa reaproveita a resposta salva em `chat_requests`,
+   mas duas ações iguais com IDs diferentes geram turnos distintos; locks em
+   memória evitam duplicidade concorrente.
 4. Planner (diretor de cena) em `LUMINUS_PLANNER_MODE`:
    - `always`: todo turno; `conditional` (padrão): primeiro turno/cena, cena
      encerrada, continuar/regen, mudança de lugar, a cada `PLANNER_EVERY` (4)
@@ -250,14 +253,28 @@ luminus/
    `rolling`, `writing`...), `resolution`, `delta`, opcional `replace`, e por
    fim `done` com `nr`, `axes`, `vinculo`, `foco`, `commitments`, `resolution`,
    `scene`, `pacing`, `mood`, `relationship_events`, `cast`.
-9. Pós-processamento: `quality` (parágrafos, lógica material, frases
-   sem sentido), `guard` (anti-puppeting/anti-vazamento/repetição; pode pedir
-   reescrita ao modelo utilitário), `repetition`, sanitização. Mensagens salvas,
-   `sessions.turn_count` incrementado.
-10. Em segundo plano: extração de fatos (`knowledge.auto_extract`), resumo
-    automático (`_maybe_summarize`, quando passa de `LUMINUS_SUMMARIZE_AFTER`
-    ≈ 40 mensagens; padrão 20 turnos), indexação/consistência se configuradas.
-11. App revela com máquina de escrever (`typewriter_text.dart`, ~15 cps com
+9. Correção de contradição: se `resolution.check_contradiction` detectar que
+   a prosa contradiz o recibo, `_fix_contradiction` pede uma reescrita curta
+   ao modelo; se falhar, grava `state["pending_correction"]` para o próximo
+   turno (nota crítica injetada no contexto).
+10. Pós-processamento: `quality` (parágrafos, lógica material, frases
+    sem sentido), `guard` (anti-puppeting/anti-vazamento/repetição; pode pedir
+    reescrita ao modelo utilitário), `repetition`, sanitização. Toda troca de
+    texto exibido (recibo ou `quality_review`) registra antes/depois em
+    `logs/replacements.jsonl` (`_log_text_replace`, `metrics.text_replacements`).
+    Mensagens salvas, `sessions.turn_count` incrementado.
+11. Em segundo plano: extração de fatos (`knowledge.auto_extract`), resumo
+    automático (`_auto_summarize_once`/`_maybe_summarize`, quando passa de
+    `LUMINUS_SUMMARIZE_AFTER` ≈ 40 mensagens; padrão 20 turnos), capítulo
+    automático do servidor (`_auto_chapter`, a cada `LUMINUS_CHAPTER_EVERY`
+    mensagens pendentes; condensa capítulos antigos em
+    `sessions.chapters_summary`), consistência (`consistency.check`; erros
+    graves recentes voltam ao prompt via `consistency.feedback_block` por
+    `LUMINUS_CONSISTENCY_FEEDBACK_TURNS` turnos) e indexação RAG.
+12. O pipeline do chat roda numa tarefa própria (`_produce_events` →
+    `asyncio.Queue` → `StreamingResponse`): se o app desconectar no meio do
+    streaming, a geração, a revisão e a gravação continuam em segundo plano.
+13. App revela com máquina de escrever (`typewriter_text.dart`, ~15 cps com
     pausas em pontuação; toque completa). Com narração automática ligada, o
     app chama `/api/tts` (modo PC) ou usa `flutter_tts` (modo celular) e pausa
     a revelação até a voz começar.
@@ -434,7 +451,7 @@ ficha/recibo).
 | `world_facts` | lore/fatos canônicos do mundo |
 | `characters` | NPCs e protagonistas (ficha longa, voz, retratos, visual, `attributes`, `skills`, `kagesekai_id`, `archived`, `sync_id`) |
 | `stories` | histórias (sinopse, `narrative` JSON com regras/arcos/lore/economia/capítulos, capa, elenco, `visibility`, `review_state`, `plays`, `likes`, `sync_id`) |
-| `sessions` | sessão de jogo: personagem, protagonista, história, título, `summary`, `summarized_until`, `turn_count`, `ledger` JSON, `recap`, cena (imagem/prompt/vídeo), `parent_id`/`branch_from`, `archived`, `place_id`, `story_id`, `sync_id` |
+| `sessions` | sessão de jogo: personagem, protagonista, história, título, `summary`, `summarized_until`, `chapters_summary`, `turn_count`, `ledger` JSON, `recap`, cena (imagem/prompt/vídeo), `parent_id`/`branch_from`, `archived`, `place_id`, `story_id`, `sync_id` |
 | `messages` | histórico do chat (`role`, `content`, timestamps, `sync_id`) |
 | `message_states` | snapshot do estado por mensagem + `resolution` (recibo) |
 | `message_vectors` | vetores de embedding por mensagem (RAG) |
@@ -465,9 +482,13 @@ por `scripts/seed_dev.py`); backups `data.db.bak-*`.
 ## 7. API HTTP (`server/main.py`)
 
 Autenticação: com `LUMINUS_REQUIRE_ADMIN_KEY=1`, toda rota mutante
-(`POST/PUT/PATCH/DELETE`, exceto `/api/ping`) exige header `x-admin-key` igual
-a `LUMINUS_ADMIN_KEY`. O app envia a chave salva em Ajustes → Administração.
-Rotas de leitura e `/art` ficam abertas na LAN.
+(`POST/PUT/PATCH/DELETE`) exige header `x-admin-key` igual a
+`LUMINUS_ADMIN_KEY` (sem chave/inválida → HTTP 403). Com
+`LUMINUS_REQUIRE_ADMIN_READS=1` as leituras (`GET/HEAD`) também exigem a
+chave, exceto `/api/ping`, `/api/auth/status`, `/` e `/art/...`. O app envia a
+chave salva em Ajustes → Administração em todas as chamadas de API. CORS:
+`LUMINUS_CORS_ORIGINS` (lista separada por vírgula) ou, por padrão, só
+origens de localhost/rede privada (sem `*`).
 
 Rotas (126 no total, agrupadas):
 
@@ -795,8 +816,12 @@ lidas pelo código/modo celular). Nenhum valor é reproduzido aqui.
   `LUMINUS_VOXCPM_CFG`, `LUMINUS_VOXCPM_STEPS`, `LUMINUS_VOXCPM_CHUNK_CHARS`,
   `LUMINUS_VOXCPM_OPTIMIZE`, `LUMINUS_VOXCPM_VOICES_FILE`).
 - **Admin/rede/outros**: `LUMINUS_ADMIN_KEY`, `LUMINUS_REQUIRE_ADMIN_KEY`,
-  `LUMINUS_API_PORT`, `LUMINUS_DISCOVERY_PORT`, `LUMINUS_HOST`,
-  `LUMINUS_DB`, `LUMINUS_MOBILE`, `LUMINUS_MOBILE_HOST`.
+  `LUMINUS_REQUIRE_ADMIN_READS`, `LUMINUS_CORS_ORIGINS`,
+  `LUMINUS_REPLACE_LOG`, `LUMINUS_CONSISTENCY_AUTO`,
+  `LUMINUS_CONSISTENCY_MODEL`, `LUMINUS_CONSISTENCY_FEEDBACK_TURNS`,
+  `LUMINUS_PENDING_CORRECTION_TURNS`, `LUMINUS_API_PORT`,
+  `LUMINUS_DISCOVERY_PORT`, `LUMINUS_HOST`, `LUMINUS_DB`, `LUMINUS_MOBILE`,
+  `LUMINUS_MOBILE_HOST`.
 
 > `server/requirements.txt`: `fastapi==0.143.3`, `uvicorn[standard]==0.54.0`,
 > `httpx==0.28.1`, `requests==2.34.2`, `pillow==13.0.0`,
@@ -843,10 +868,12 @@ systemctl --user start luminus-api luminus-voxcpm \
 ./scripts/watch_apk.py             # watcher de rebuild do APK
 ```
 
-- Testes servidor: `cd server && .venv/bin/python -m unittest test_resolution`
-  (ou os módulos listados em `scripts/tests.sh` / CI). Suíte completa tem 28
-  arquivos `test_*.py`, incluindo `test_sync`, `test_story_scenes`,
-  `test_llm_deepseek`, `test_art_workers`, `test_chat_reliability` etc.
+- Testes servidor: `cd server && .venv/bin/python -m unittest <módulo>` (ou os
+  módulos listados em `scripts/tests.sh` / CI; a suíte completa via
+  `python -m unittest discover -s . -p "test_*.py"` tem 30 arquivos
+  `test_*.py`, incluindo `test_sync`, `test_chapters`,
+  `test_consistency_feedback`, `test_story_scenes`, `test_llm_deepseek`,
+  `test_art_workers`, `test_chat_reliability` etc.).
 - Testes app: `cd app && flutter test` (14 testes) e `flutter analyze`.
 - CI (`.github/workflows/ci.yml`): roda testes do servidor (sem arte/GPU),
   `flutter analyze`, `flutter test` e `flutter build web --release
@@ -935,8 +962,10 @@ systemctl --user start luminus-api luminus-voxcpm \
   guiada na UI, indicador de pendências, compressão/streaming de packs grandes,
   testes de integração HTTP PC↔celular automatizados.
 - **Testes**: cobrir `main.py` (rotas de sessão/story/sync) com TestClient,
-  testes do shim móvel e do protocolo NDJSON; ampliar `scripts/tests.sh` e CI
-  para `test_sync` e `test_chat_reliability`.
+  testes do shim móvel e do protocolo NDJSON; ampliar a suíte com cenários de
+  desconexão do cliente e de retomada do turno em segundo plano
+  (`test_sync`, `test_chat_reliability`, `test_chapters` e
+  `test_consistency_feedback` já estão em `scripts/tests.sh`/CI).
 - **Qualidade de código**: `main.py` muito grande (mistura rotas e helpers);
   extrair serviços (chat pipeline, semântica de sessão, sync) sem mudar
   comportamento; `chat_screen.dart` idem (widgets extraídos); centralizar

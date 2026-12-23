@@ -31,6 +31,7 @@ venv/
 
 # ===== Flutter / Dart =====
 app/build/
+app/android/build/
 app/.dart_tool/
 app/.idea/
 app/*.iml

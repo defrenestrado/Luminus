@@ -16,6 +16,17 @@ echo "[build] iniciando versao 1.0.$STAMP (build $BUILD_NUMBER)"
 
 cd "$APP"
 flutter pub get
+
+# Modo celular: empacota o motor Python (server/ + shims + mobile_main.py)
+# dentro do APK via serious_python. O mesmo SERIOUS_PYTHON_VERSION precisa
+# valer no package e no flutter build.
+export SERIOUS_PYTHON_VERSION="${SERIOUS_PYTHON_VERSION:-3.13}"
+export SERIOUS_PYTHON_APP="$APP/build/mobile_app"
+export SERIOUS_PYTHON_SITE_PACKAGES="$APP/build/mobile_site"
+"$ROOT/scripts/stage_mobile_py.sh" "$APP/build/mobile_py_src"
+dart run serious_python:main package "$APP/build/mobile_py_src" \
+  -p Android -r httpx --cleanup
+
 flutter build apk --release \
   --build-name="1.0.$STAMP" \
   --build-number="$BUILD_NUMBER" \

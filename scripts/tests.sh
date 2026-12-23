@@ -20,7 +20,8 @@ cd "$ROOT/server"
   test_resolution test_character_attributes test_chat_features \
   test_features_integration test_aux_scene test_world_pack test_packages \
   test_quality test_offscreen test_world_voices test_npc_forge test_guard \
-  test_chat_regen test_destiny test_session_report
+  test_chat_regen test_chat_reliability test_sync test_chapters \
+  test_consistency_feedback test_destiny test_session_report
 
 cd "$ROOT/app"
 "$FLUTTER" analyze

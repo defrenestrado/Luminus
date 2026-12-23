@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../mobile_mode.dart';
 import '../theme.dart';
 import '../updater.dart';
 import 'chat_screen.dart';
@@ -58,7 +59,9 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
       await ApiClient.health();
       _server = 'online';
     } catch (_) {
-      await ApiClient.discover();
+      if (!MobileMode.enabled) {
+        await ApiClient.discover();
+      }
       try {
         await ApiClient.health();
         _server = 'online';
@@ -70,14 +73,20 @@ class _BootstrapScreenState extends State<BootstrapScreen> {
     setState(() {});
     if (_server == 'offline') {
       setState(() {
-        _error = 'Servidor offline. Confira o Wi-Fi e o endereço em Ajustes.';
+        _error = MobileMode.enabled
+            ? (MobileMode.error.isNotEmpty
+                ? MobileMode.error
+                : 'Servidor local offline. Confira a chave da DeepSeek em Ajustes e reinicie o app.')
+            : 'Servidor offline. Confira o Wi-Fi e o endereço em Ajustes.';
       });
       return;
     }
-    _checkUpdate();
-    ApiClient.warmupStart()
-        .then<void>((state) => _applyWarmup(state))
-        .catchError((Object _) {});
+    if (!MobileMode.enabled) {
+      _checkUpdate();
+      ApiClient.warmupStart()
+          .then<void>((state) => _applyWarmup(state))
+          .catchError((Object _) {});
+    }
     _enter();
   }
 

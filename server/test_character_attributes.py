@@ -19,7 +19,7 @@ class CharacterSheetTest(unittest.TestCase):
         db.DB_PATH = tmp.name
         main.DISCOVERY_PORT = 5197
         try:
-            with TestClient(main.app) as client:
+            with TestClient(main.app, headers={"x-admin-key": os.environ.get("LUMINUS_ADMIN_KEY", "")}) as client:
                 wid = client.post(
                     "/api/worlds", json={"name": "Ficha", "description": ""}
                 ).json()["id"]

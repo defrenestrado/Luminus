@@ -30,6 +30,31 @@ class GuardTest(unittest.TestCase):
         issues = guard.detect(text, NPC, {}, "")
         self.assertIn("narra pensamento/decisao do jogador", issues)
 
+    def test_allows_player_sensory_perception(self):
+        text = "Voce sente o cheiro de ozonio e o calor da porta."
+        issues = guard.detect(text, NPC, {}, "")
+        self.assertNotIn("narra pensamento/decisao do jogador", issues)
+
+    def test_detects_player_internal_feeling(self):
+        text = "Voce sente que ela esta mentindo e se sente culpado."
+        issues = guard.detect(text, NPC, {}, "")
+        self.assertIn("narra pensamento/decisao do jogador", issues)
+
+    def test_clean_preserves_sensory_and_removes_decision(self):
+        text = "Voce sente o cheiro de ozonio. Voce decide recuar."
+        issues = guard.detect(text, NPC, {}, "")
+        fixed = guard.clean(text, issues, NPC)
+        self.assertIn("Voce sente o cheiro de ozonio", fixed)
+        self.assertNotIn("decide", fixed)
+
+    def test_secret_scrub_keeps_rest_of_paragraph(self):
+        npc = {"name": "Lala", "secrets": "lua prateada"}
+        text = "A porta range. O segredo da lua prateada aparece. O vento entra."
+        fixed = guard.scrub(text, npc)
+        self.assertIn("A porta range", fixed)
+        self.assertIn("O vento entra", fixed)
+        self.assertNotIn("lua prateada", fixed)
+
 
 if __name__ == "__main__":
     unittest.main()

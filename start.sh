@@ -4,24 +4,29 @@ set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 IP="$(hostname -I | awk '{print $1}')"
 
-if ! systemctl is-active --quiet ollama; then
-  echo "Iniciando servico principal do Ollama (27B nas 3x 3060 Ti)..."
-  sudo systemctl start ollama || true
-fi
-
-if ! systemctl is-active --quiet ollama-utility; then
-  echo "Iniciando servico utilitario do Ollama (9B na 2060)..."
-  sudo systemctl start ollama-utility || true
-fi
-
-# Narrador: se o server/.env aponta para a ponte do llama.cpp (MTP), garante
-# que ela esteja de pe. Desligado = narrador segue no Ollama normal.
 NARRATOR_BACKEND="Ollama"
-if grep -qE '^[[:space:]]*OLLAMA_URL=http://127\.0\.0\.1:11436' "$DIR/server/.env" 2>/dev/null; then
-  NARRATOR_BACKEND="llama.cpp + MTP"
-  if ! systemctl --user is-active --quiet luminus-llamacpp 2>/dev/null; then
-    echo "Iniciando ponte do llama.cpp (narrador com MTP)..."
-    systemctl --user start luminus-llamacpp 2>/dev/null || true
+if grep -qE '^[[:space:]]*LUMINUS_DEEPSEEK_FORCE=(1|true|on|yes)' "$DIR/server/.env" 2>/dev/null; then
+  NARRATOR_BACKEND="DeepSeek (remoto)"
+  echo "DeepSeek forçado no server/.env: Ollama/llama.cpp locais NAO serao iniciados (GPUs livres para imagem/voz)."
+else
+  if ! systemctl is-active --quiet ollama; then
+    echo "Iniciando servico principal do Ollama (27B nas 3x 3060 Ti)..."
+    sudo systemctl start ollama || true
+  fi
+
+  if ! systemctl is-active --quiet ollama-utility; then
+    echo "Iniciando servico utilitario do Ollama (9B na 2060)..."
+    sudo systemctl start ollama-utility || true
+  fi
+
+  # Narrador: se o server/.env aponta para a ponte do llama.cpp (MTP), garante
+  # que ela esteja de pe. Desligado = narrador segue no Ollama normal.
+  if grep -qE '^[[:space:]]*OLLAMA_URL=http://127\.0\.0\.1:11436' "$DIR/server/.env" 2>/dev/null; then
+    NARRATOR_BACKEND="llama.cpp + MTP"
+    if ! systemctl --user is-active --quiet luminus-llamacpp 2>/dev/null; then
+      echo "Iniciando ponte do llama.cpp (narrador com MTP)..."
+      systemctl --user start luminus-llamacpp 2>/dev/null || true
+    fi
   fi
 fi
 
@@ -59,4 +64,4 @@ echo
 echo "No celular (mesma rede Wi-Fi):"
 echo "  Baixar APK : http://$IP:8000"
 echo "  API        : http://$IP:5111"
-echo "  Modelo     : luminus-27b (3x 3060 Ti, $NARRATOR_BACKEND) + planner/resumo e TTS na RTX 2060"
+echo "  Modelo     : $NARRATOR_BACKEND + TTS/imagem nas GPUs"
